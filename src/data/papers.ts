@@ -1,0 +1,100 @@
+// Papers shown on the landing page. Text between $…$ is TeX and is typeset
+// with KaTeX by ModuleLanding.ts; everything else is escaped as plain text.
+//
+// To add a paper: append an entry to THREAD (papers that build on one
+// another, oldest first) or to OTHER_WORK. `carries` on a THREAD entry is the
+// note drawn on the spine between that paper and the next one.
+
+export interface Paper {
+  /** arXiv identifier, e.g. "2610.38369". */
+  arxiv: string;
+  title: string;
+  /** Part of the title after the colon, set smaller. */
+  subtitle?: string;
+  /** Date of first submission (v1), ISO yyyy-mm-dd. */
+  date: string;
+  /** Primary arXiv category, e.g. "math.MG". */
+  category: string;
+  coauthors: string[];
+  summary: string;
+  /** What this paper hands to the next one in the thread. */
+  carries?: string;
+}
+
+export const CATEGORY_NAMES: Record<string, string> = {
+  'math.MG': 'Metric geometry',
+  'math.AT': 'Algebraic topology',
+  'math.AP': 'Analysis of PDEs',
+};
+
+export const THREAD: Paper[] = [
+  {
+    arxiv: '2610.33975',
+    title: 'A Pythagoras Tree Grown from a Dodecahedron',
+    date: '2026-10-25',
+    category: 'math.MG',
+    coauthors: [],
+    summary:
+      'Bosman’s Pythagoras tree is drawn with squares, or in space with cubes. This one is built from regular dodecahedra: each carries five smaller copies, one on every edge of a single pentagonal face. The paper recovers the construction from an old Blender scene and two undocumented C++ programs, recasts it as an iterated function system, and proves that the tree never collides with itself. At scale $1/\\sqrt{5}$ the five children have exactly the surface area of their parent, and the crown is a fractal of Hausdorff dimension exactly 2.',
+    carries:
+      'The same solid, taken the other way. The tree grows outward from a dodecahedron along its six face axes; the next paper cuts the dodecahedron apart along the planes of its faces, and those six axes return later as the generators of the golden module.',
+  },
+  {
+    arxiv: '2610.38369',
+    title: 'The 120-Cell Dissected by the Hyperplanes of Its Final Stellation',
+    subtitle:
+      'the golden ring $\\mathbb{Z}[\\phi]$ as foundation, from Kramer’s seven cells to 2,455,201 cells in 338 orbits',
+    date: '2026-10-28',
+    category: 'math.MG',
+    coauthors: ['Jaziel Flores Rodríguez'],
+    summary:
+      'The diagonals of a pentagon cut it into eleven pieces. The same cut on a dodecahedron gives Kramer’s seven kinds of cells. This paper defines that dissection in any dimension and carries it out on the 120-cell for the first time, with every orientation test decided by integers in the golden ring $\\mathbb{Z}[\\phi]$. In four dimensions the definition splits in two: the star cut has 2,455,201 cells in 338 orbits, and the hereditary cut has 8,161 cells in 8 orbits.',
+    carries:
+      'The seven kinds of cells are the pieces Goodman-Strauss’s foam is assembled from. The foam paper also goes back to four dimensions: its linear system, run on the star cut of the 120-cell, reproduces the 718 clusters of a geometric search and adds the scale $\\sqrt{5}\\,\\tau^{2}$.',
+  },
+  {
+    arxiv: '2611.28955',
+    title: 'The $\\mathbb{Z}[\\tau]$-foam',
+    subtitle: 'Goodman-Strauss’s Dodecafoam as arithmetic in the icosahedral module',
+    date: '2026-11-21',
+    category: 'math.MG',
+    coauthors: ['Jaziel Flores Rodríguez'],
+    summary:
+      'The Dodecafoam fills a regular dodecahedron with dodecahedral bubbles of sizes $\\tau^{-k}$. Here it is rewritten as integer arithmetic in one module of rank three, the span of the six five-fold axes. A finite linear system recovers exactly the 22 substitution rules known from a geometric search and shows that none exist at any other scale. Whether a point is the centre of a bubble is decided from at most $k+3$ exact sign vectors, without building the foam.',
+    carries:
+      'The same module carries the tiles. One of the modified tiles turns out to be the foam’s spike, a cell of the star cut, and all seven cells of the star cut are unions of Mosseri-Sadoc composite tiles.',
+  },
+  {
+    arxiv: '2612.04278',
+    title: 'The Mosseri-Sadoc tiles in the golden module',
+    subtitle:
+      'every inflation rule, an inflation matrix without a tiling, and dodecahedra that fill $\\tau^{-2}$ of space',
+    date: '2026-12-02',
+    category: 'math.MG',
+    coauthors: ['Jaziel Flores Rodríguez'],
+    summary:
+      'Four composite tiles fill space with icosahedral symmetry and inflate by the golden ratio. Their inflation was known as a $4\\times4$ matrix and as one decorated rule. An exact, complete search finds every dissection behind the matrix, and shows that a matrix allowed by volume and Dehn invariant can still have no dissection at all. Exactly one rule, up to symmetry, agrees with the projection method. It puts disjoint unit dodecahedra in the tiling that occupy exactly $\\tau^{-2}$ of space.',
+  },
+];
+
+export const OTHER_WORK: Paper[] = [
+  {
+    arxiv: '2611.33804',
+    title: 'Explicit covers and rigid obstructions for simplicial complexity',
+    subtitle: 'from spheres to surfaces',
+    date: '2026-11-25',
+    category: 'math.AT',
+    coauthors: ['Jaziel Flores Rodríguez'],
+    summary:
+      'Simplicial complexity is the combinatorial counterpart of topological complexity, the number that measures how hard motion planning is on a space. This paper bounds its strict version from both sides. Upper bounds come from explicit covers found with vertex stars, a GPU annealer and SAT. Lower bounds come from rigid subcomplexes that no cover can avoid. On the simplex boundaries that triangulate odd spheres up to dimension 19, the five-vertex Möbius band and the seven-vertex torus, the strict complexity is larger than the topological one.',
+  },
+  {
+    arxiv: '2609.16442',
+    title: 'A Differential Algebraic Framework for Boundary Layer $\\alpha$-Models',
+    date: '2026-09-14',
+    category: 'math.AP',
+    coauthors: ['C. Valencia-Negrete', 'J. Flores', 'M. Romero de Terreros', 'M. Favela'],
+    summary:
+      'A collaboration in fluid dynamics. It compares the Prandtl and Leray-$\\alpha$ boundary layers through their saturation monoids and isolates the algebraic action of the Helmholtz operator. Halting the filter at its minimum scale avoids the paradox of a solution that reaches infinite velocity in finite time, and the method gives the Taylor coefficients of the flow near the wall.',
+  },
+];

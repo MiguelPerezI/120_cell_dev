@@ -1,17 +1,26 @@
-// Module-selection landing page that gates the app before the existing
-// polytope splash screen. Shows one active card (Polytopes → splash) and
-// three "coming soon" placeholders (Möbius Transformations, 3D Hyperbolic
-// Sandbox, Möbius-Chess Set) with badge pulse on click.
+// Landing page that gates the app. A scrolling page in three parts: a title
+// block over a live line drawing of the 120-cell, the papers (content lives
+// in src/data/papers.ts) with notes on how they connect, and the interactive
+// models. Choosing a model fades the page out and hands over to main.ts.
 //
-// Same pattern as SplashScreen.ts: full-screen overlay with glass card +
-// corner brackets, returns a handle with onProceed(cb).
+// Returns a handle with onProceed(cb), same pattern as SplashScreen.ts.
 
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { SCHLEGEL_120_SVG } from './PolytopeThumbs';
+import { mountHeroPolytope } from './HeroPolytope';
+import { CATEGORY_NAMES, OTHER_WORK, THREAD, type Paper } from '../data/papers';
+
+type ModuleId = 'polytopes' | 'hyperbolic' | 'mobius';
 
 export interface ModuleLandingHandle {
   readonly element: HTMLElement;
-  onProceed(cb: (moduleId: 'polytopes' | 'hyperbolic' | 'mobius') => void): void;
+  onProceed(cb: (moduleId: ModuleId) => void): void;
 }
+
+const AUTHOR = 'Miguel Esteban Perez Ibarra';
+const GITHUB_PROFILE = 'https://github.com/MiguelPerezI';
+const GITHUB_REPO = 'https://github.com/MiguelPerezI/120_cell_dev';
 
 const MOBIUS_THUMB_SVG = `
   <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -91,135 +100,216 @@ const CHESS_THUMB_SVG = `
   </svg>
 `;
 
+// A regular pentagon with its five diagonals: the eleven-piece dissection the
+// 120-cell paper starts from. Used as the page mark and as the thread marker.
+const PENTAGRAM_SVG = (() => {
+  const pts = Array.from({ length: 5 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
+    return `${(50 + 46 * Math.cos(a)).toFixed(2)},${(50 + 46 * Math.sin(a)).toFixed(2)}`;
+  });
+  const star = [0, 2, 4, 1, 3].map((k) => pts[k]).join(' ');
+  return `
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <polygon points="${pts.join(' ')}" />
+      <polygon points="${star}" />
+    </svg>
+  `;
+})();
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+/** Escape text and typeset every `$…$` span with KaTeX. */
+function typeset(s: string): string {
+  return s
+    .split(/\$([^$]+)\$/)
+    .map((part, i) =>
+      i % 2 === 1 ? katex.renderToString(part, { throwOnError: false }) : escapeHtml(part),
+    )
+    .join('');
+}
+
+function formatDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function joinNames(names: string[]): string {
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+function paperHtml(p: Paper): string {
+  const subtitle = p.subtitle
+    ? `<span class="lp-paper-subtitle">${typeset(p.subtitle)}</span>`
+    : '';
+  const authors = p.coauthors.length ? `With ${escapeHtml(joinNames(p.coauthors))}` : 'Sole author';
+  return `
+    <article class="lp-paper">
+      <div class="lp-paper-main">
+        <p class="lp-paper-date"><time datetime="${p.date}">${formatDate(p.date)}</time></p>
+        <h4 class="lp-paper-title">
+          <a href="https://arxiv.org/abs/${p.arxiv}" rel="noopener">${typeset(p.title)}${subtitle}</a>
+        </h4>
+        <p class="lp-paper-summary">${typeset(p.summary)}</p>
+      </div>
+      <ul class="lp-paper-meta">
+        <li class="lp-paper-id">arXiv:${p.arxiv}</li>
+        <li>${escapeHtml(CATEGORY_NAMES[p.category] ?? p.category)}</li>
+        <li>${authors}</li>
+        <li><a href="https://arxiv.org/pdf/${p.arxiv}" rel="noopener">Read the PDF</a></li>
+      </ul>
+    </article>
+  `;
+}
+
+function threadHtml(): string {
+  return THREAD.map((p) => {
+    const carries = p.carries
+      ? `<li class="lp-thread-link"><p>${typeset(p.carries)}</p></li>`
+      : '';
+    return `<li class="lp-thread-paper"><span class="lp-thread-node">${PENTAGRAM_SVG}</span>${paperHtml(p)}</li>${carries}`;
+  }).join('');
+}
+
 export function mountModuleLanding(host: HTMLElement): ModuleLandingHandle {
   const root = document.createElement('div');
   root.id = 'module-landing';
-  root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-labelledby', 'landing-title');
 
   root.innerHTML = `
-    <div class="landing-card scanlines">
-      <span class="landing-corner landing-corner-tl">┌</span>
-      <span class="landing-corner landing-corner-tr">┐</span>
-      <span class="landing-corner landing-corner-bl">└</span>
-      <span class="landing-corner landing-corner-br">┘</span>
+    <header class="lp-hero">
+      <div class="lp-figure"><canvas aria-hidden="true"></canvas></div>
 
-      <header class="landing-header">
-        <p class="landing-eyebrow">// SYS.LOADER</p>
-        <h1 id="landing-title" class="landing-title">SELECT MODULE</h1>
-      </header>
+      <nav class="lp-nav lp-wrap" aria-label="Page sections">
+        <span class="lp-mark">${PENTAGRAM_SVG}</span>
+        <ul>
+          <li><a href="#papers">Papers</a></li>
+          <li><a href="#models">Models</a></li>
+          <li><a href="${GITHUB_PROFILE}" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
 
-      <div class="landing-cards">
-        <div class="module-card module-card-active"
-             id="card-polytopes"
-             role="button"
-             tabindex="0"
-             aria-label="Explore 4-polytopes">
-          <span class="module-card-thumb">${SCHLEGEL_120_SVG}</span>
-          <span class="module-card-body">
-            <span class="module-card-name">4-POLYTOPES</span>
-            <span class="module-card-desc">Regular convex 4-polytopes</span>
-            <span class="module-card-stats">120-cell · 24-cell · 600-cell</span>
-          </span>
-        </div>
-
-        <div class="module-card module-card-active"
-             id="card-mobius"
-             role="button"
-             tabindex="0"
-             aria-label="Möbius cube">
-          <span class="module-card-thumb">${MOBIUS_THUMB_SVG}</span>
-          <span class="module-card-body">
-            <span class="module-card-name">MÖBIUS</span>
-            <span class="module-card-desc">3D Cube (hexahedron)</span>
-          </span>
-        </div>
-
-        <div class="module-card module-card-active"
-             id="card-hyperbolic"
-             role="button"
-             tabindex="0"
-             aria-label="3D hyperbolic sandbox">
-          <span class="module-card-thumb">${HYPERBOLIC_THUMB_SVG}</span>
-          <span class="module-card-body">
-            <span class="module-card-name">HYPERBOLIC</span>
-            <span class="module-card-desc">3D Hyperbolic Sandbox</span>
-          </span>
-        </div>
-
-        <div class="module-card module-card-disabled"
-             id="card-chess"
-             role="button"
-             tabindex="0"
-             aria-disabled="true"
-             aria-label="Möbius-chess set — coming soon">
-          <span class="module-card-thumb">${CHESS_THUMB_SVG}</span>
-          <span class="module-card-body">
-            <span class="module-card-name">MÖBIUS CHESS</span>
-            <span class="module-card-desc">Möbius-Chess Set</span>
-          </span>
-          <span class="module-card-badge" aria-hidden="true">COMING SOON</span>
+      <div class="lp-hero-body lp-wrap">
+        <h1 id="landing-title" class="lp-title">The 120-cell and the arithmetic of the golden ratio</h1>
+        <p class="lp-byline">${AUTHOR}</p>
+        <p class="lp-abstract">${typeset(
+          'Papers and interactive models on the polytopes of icosahedral symmetry: the dodecahedron, the 120-cell, and the foams and tilings built from their pieces. The geometry is computed exactly, with integers, in the golden ring $\\mathbb{Z}[\\phi]$.',
+        )}</p>
+        <div class="lp-actions">
+          <button type="button" class="lp-button" data-open="polytopes">Open the 120-cell</button>
+          <a class="lp-textlink" href="#papers">Read the papers</a>
         </div>
       </div>
-    </div>
+
+      <p class="lp-caption lp-wrap">
+        <span>The 120-cell: 600 vertices, 1200 edges, 720 pentagons and 120 dodecahedra, drawn from its coordinates and turning in four dimensions.</span>
+      </p>
+    </header>
+
+    <section id="papers" class="lp-papers lp-wrap" aria-labelledby="lp-papers-title">
+      <h2 id="lp-papers-title" class="lp-heading">Papers</h2>
+
+      <div class="lp-group-head">
+        <h3 class="lp-subheading">Four papers on the dodecahedron and the 120-cell</h3>
+        <p class="lp-lead">Read in order, each one hands something to the next: a solid, its pieces, the module they live in. The notes between them say what carries over.</p>
+      </div>
+      <ol class="lp-thread">${threadHtml()}</ol>
+      <p class="lp-note">${typeset(
+        'The golden ratio $(1+\\sqrt{5})/2$ is written $\\phi$ in the 120-cell paper and $\\tau$ in the two that follow it.',
+      )}</p>
+
+      <div class="lp-group-head">
+        <h3 class="lp-subheading">Two other lines of work</h3>
+        <p class="lp-lead">One in combinatorial topology, one in fluid dynamics. The topology paper shares its method with the geometry above: search by computer, then certify the answer exactly.</p>
+      </div>
+      <div class="lp-others">${OTHER_WORK.map(paperHtml).join('')}</div>
+    </section>
+
+    <section id="models" class="lp-models" aria-labelledby="lp-models-title">
+      <div class="lp-wrap">
+        <h2 id="lp-models-title" class="lp-heading">Interactive models</h2>
+        <p class="lp-lead">The models run in the browser. The polytopes stay in their four-dimensional coordinates and are projected to the screen as they turn.</p>
+
+        <div class="lp-model-grid">
+          <button type="button" class="lp-model" id="card-polytopes" data-open="polytopes">
+            <span class="lp-model-thumb">${SCHLEGEL_120_SVG}</span>
+            <span class="lp-model-name">4-polytopes</span>
+            <span class="lp-model-desc">The 120-cell, 24-cell and 600-cell, rotated in four dimensions.</span>
+            <span class="lp-model-state">Open</span>
+          </button>
+
+          <button type="button" class="lp-model" id="card-mobius" data-open="mobius">
+            <span class="lp-model-thumb">${MOBIUS_THUMB_SVG}</span>
+            <span class="lp-model-name">Möbius</span>
+            <span class="lp-model-desc">A grid of cubes, inverted in a sphere that you steer.</span>
+            <span class="lp-model-state">Open</span>
+          </button>
+
+          <button type="button" class="lp-model" id="card-hyperbolic" data-open="hyperbolic">
+            <span class="lp-model-thumb">${HYPERBOLIC_THUMB_SVG}</span>
+            <span class="lp-model-name">Hyperbolic</span>
+            <span class="lp-model-desc">Trees of dodecahedra built by repeated sphere inversion, by hand or by script.</span>
+            <span class="lp-model-state">Open</span>
+          </button>
+
+          <button type="button" class="lp-model lp-model-soon" id="card-chess" aria-disabled="true">
+            <span class="lp-model-thumb">${CHESS_THUMB_SVG}</span>
+            <span class="lp-model-name">Möbius chess</span>
+            <span class="lp-model-desc">A chess set for Möbius geometry. Not built yet.</span>
+            <span class="lp-model-state">Coming soon</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="lp-footer">
+      <div class="lp-wrap">
+        <p class="lp-footer-name">${AUTHOR}</p>
+        <ul>
+          <li><a href="${GITHUB_PROFILE}" rel="noopener">GitHub profile</a></li>
+          <li><a href="${GITHUB_REPO}" rel="noopener">Source code of this site</a></li>
+          <li><a href="${GITHUB_REPO}/tree/main/120_cell_legacy" rel="noopener">The original C++ program</a></li>
+        </ul>
+        <p class="lp-footer-note">Code released under the GNU General Public License, version 3.</p>
+      </div>
+    </footer>
   `;
 
   host.appendChild(root);
 
-  let proceedCb: ((moduleId: 'polytopes' | 'hyperbolic' | 'mobius') => void) | null = null;
+  const stopHero = mountHeroPolytope(root.querySelector<HTMLCanvasElement>('.lp-figure canvas')!);
+
+  let proceedCb: ((moduleId: ModuleId) => void) | null = null;
   let leaving = false;
 
-  const proceed = (moduleId: 'polytopes' | 'hyperbolic' | 'mobius') => {
+  const proceed = (moduleId: ModuleId) => {
     if (leaving) return;
     leaving = true;
     root.classList.add('leaving');
     window.setTimeout(() => {
+      stopHero();
       root.remove();
       proceedCb?.(moduleId);
     }, 320);
   };
 
-  // Shared badge-pulse helper for disabled "coming soon" cards.
-  const wireComingSoon = (cardEl: HTMLElement): void => {
-    const badge = cardEl.querySelector<HTMLElement>('.module-card-badge')!;
-    cardEl.addEventListener('click', () => {
-      badge.classList.remove('badge-pulse');
-      void badge.offsetWidth; // force reflow so animation restarts
-      badge.classList.add('badge-pulse');
-      window.setTimeout(() => badge.classList.remove('badge-pulse'), 800);
-    });
-    cardEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        cardEl.click();
-      }
-    });
-  };
+  for (const el of root.querySelectorAll<HTMLElement>('[data-open]')) {
+    el.addEventListener('click', () => proceed(el.dataset.open as ModuleId));
+  }
 
-  const polytopesCard = root.querySelector<HTMLElement>('#card-polytopes')!;
-  const hyperbolicCard = root.querySelector<HTMLElement>('#card-hyperbolic')!;
-
-  const wireActiveCard = (cardEl: HTMLElement, moduleId: 'polytopes' | 'hyperbolic' | 'mobius') => {
-    cardEl.addEventListener('click', () => proceed(moduleId));
-    cardEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        proceed(moduleId);
-      }
-    });
-  };
-
-  const mobiusCard = root.querySelector<HTMLElement>('#card-mobius')!;
-
-  wireActiveCard(polytopesCard, 'polytopes');
-  wireActiveCard(mobiusCard, 'mobius');
-  wireActiveCard(hyperbolicCard, 'hyperbolic');
-
-  wireComingSoon(root.querySelector<HTMLElement>('#card-chess')!);
-
-  // Auto-focus the Polytopes card for keyboard users.
-  polytopesCard.focus();
+  // "Coming soon" has nowhere to go: pulse its label so the click is answered.
+  const soon = root.querySelector<HTMLElement>('#card-chess')!;
+  const soonState = soon.querySelector<HTMLElement>('.lp-model-state')!;
+  soon.addEventListener('click', () => {
+    soonState.classList.remove('lp-pulse');
+    void soonState.offsetWidth; // force reflow so the animation restarts
+    soonState.classList.add('lp-pulse');
+  });
 
   return {
     element: root,
