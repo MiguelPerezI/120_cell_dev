@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0c0816" />
+    <title>120-Cell — Hyperdodecahedron</title>
+    <meta
+      name="description"
+      content="An interactive three.js rendering of the 120-cell (hyperdodecahedron): the 4D cousin of the dodecahedron."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="/src/styles/app.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="120-cell rendering"></canvas>
+
+    <main id="ui" aria-hidden="false">
+      <!-- UI panels are mounted by src/ui/* -->
+    </main>
+
+    <noscript>
+      <p style="color:#fff;padding:2rem;font-family:sans-serif">
+        This visualization needs JavaScript. The legacy C++ version lives in
+        <code>120_cell_legacy/</code>.
+      </p>
+    </noscript>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

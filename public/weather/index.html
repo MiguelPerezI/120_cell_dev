@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Moto WX · Smart Route Forecast</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --border:    #21262d;
+    --accent:    #f78166;
+    --accent2:   #79c0ff;
+    --warn:      #e3b341;
+    --ok:        #3fb950;
+    --danger:    #f85149;
+    --text:      #e6edf3;
+    --muted:     #7d8590;
+    --mono:      'Space Mono', monospace;
+    --sans:      'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── Scrolling fix: lock viewport, let sidebars scroll internally ── */
+  html, body { height: 100vh; overflow: hidden; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--accent); }
+  .tagline { font-size: 0.78rem; color: var(--muted); margin-left: auto; }
+
+  /* ── Three-Column Layout ── */
+  main {
+    display: grid;
+    grid-template-columns: 360px 1fr 300px;
+    flex: 1;
+    min-height: 0;  /* critical: allows children to scroll */
+  }
+
+  /* ── Sidebars (shared) ── */
+  aside {
+    background: var(--bg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    height: 100%;
+  }
+  .left-sidebar  { border-right: 1px solid var(--border); }
+  .right-sidebar { border-left:  1px solid var(--border); }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  /* Inputs */
+  input, textarea, select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent2); }
+  textarea {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    resize: vertical;
+    min-height: 80px;
+  }
+  input[type="date"], input[type="time"] {
+    color-scheme: dark;
+    cursor: pointer;
+  }
+  /* Fix date/time placeholder visibility in dark theme */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    cursor: pointer;
+  }
+
+  .input-group { display: flex; flex-direction: column; gap: 8px; }
+
+  .hint {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+  .hint code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: var(--mono);
+  }
+
+  /* Toggle link */
+  .toggle-link {
+    font-size: 0.74rem;
+    color: var(--accent2);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .toggle-link:hover { color: var(--accent); }
+
+  /* Waypoint timeline list */
+  #waypoint-list { display: flex; flex-direction: column; gap: 6px; }
+  .wp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: border-color 0.12s;
+  }
+  .wp-row:hover { border-color: var(--accent2); }
+  .wp-dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .wp-name {
+    flex: 1;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wp-time { font-family: var(--mono); font-size: 0.72rem; color: var(--accent2); }
+  .wp-badge {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 12px;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 18px;
+    border-radius: 8px;
+    border: none;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #0d1117; }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.78rem;
+    padding: 8px 12px;
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── Map area ── */
+  #map-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  #map {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Leaflet dark tile override */
+  .leaflet-tile-pane { filter: brightness(0.85) saturate(0.7); }
+
+  /* Weather overlay card */
+  #weather-overlay {
+    position: absolute;
+    top: 14px; right: 14px;
+    z-index: 1000;
+    background: rgba(13,17,23,0.95);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    min-width: 260px;
+    display: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  #weather-overlay.visible { display: block; }
+  .ov-name { font-weight: 700; font-size: 1rem; margin-bottom: 2px; }
+  .ov-coords { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 12px; }
+  .ov-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ov-stat { display: flex; flex-direction: column; gap: 2px; }
+  .ov-stat-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: var(--mono);
+  }
+  .ov-stat-value { font-weight: 700; font-size: 1.05rem; }
+  .ov-close {
+    position: absolute; top: 10px; right: 12px;
+    background: none; border: none; color: var(--muted);
+    font-size: 1rem; cursor: pointer;
+  }
+  .ov-close:hover { color: var(--text); }
+
+  /* Alert bar */
+  #alert-bar {
+    display: none;
+    background: rgba(248,81,73,0.12);
+    border: 1px solid rgba(248,81,73,0.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    color: var(--danger);
+    gap: 8px;
+    align-items: flex-start;
+  }
+  #alert-bar.visible { display: flex; }
+
+  /* Status strip */
+  #status-strip {
+    border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  #status-strip .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  #status-strip .dot.ok { background: var(--ok); }
+  #status-strip .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
+  #status-strip .dot.err { background: var(--danger); }
+
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  /* Legend */
+  .legend {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    font-size: 0.72rem; color: var(--muted);
+    align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width:9px; height:9px; border-radius:50%; }
+
+  /* Right-sidebar divider */
+  .sidebar-divider {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 4px 0;
+  }
+
+  /* Responsive — stack to single column on narrow screens */
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    aside { height: auto; max-height: 35vh; border: none; }
+    .left-sidebar  { border-bottom: 1px solid var(--border); }
+    .right-sidebar { border-top:    1px solid var(--border); }
+    #map { min-height: 45vh; }
+  }
+</style>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">MOTO<span>·</span>WX</div>
+  <div class="tagline">Real Road Routing · ETA Weather · Free & No Key</div>
+</header>
+
+<main>
+  <!-- ═══════════════════ LEFT SIDEBAR ═══════════════════ -->
+  <aside class="left-sidebar">
+
+    <div class="input-group">
+      <div class="section-label">Start Location</div>
+      <input id="input-start" type="text" placeholder="City name or lat,lng (e.g., Mexico City)">
+      <div class="section-label" style="margin-top:4px;">Destination</div>
+      <input id="input-end" type="text" placeholder="City name or lat,lng (e.g., Cuernavaca)">
+    </div>
+
+    <button class="btn btn-primary" id="btn-route">🗺 Calculate Route Weather</button>
+
+    <!-- Multi-Stop toggle -->
+    <div>
+      <span class="toggle-link" id="toggle-advanced">+ Multi-Stop / Waypoints Mode</span>
+    </div>
+
+    <div id="advanced-section" style="display:none;">
+      <div class="section-label">Route Waypoints</div>
+      <textarea id="raw-input" rows="4"
+        placeholder="Paste coordinates (one per line):
+19.4326,-99.1332
+19.2985,-99.6533
+18.8493,-99.2234
+
+Or paste a Google Maps / Waze share URL."></textarea>
+      <div class="hint">
+        One <code>lat,lng</code> or city name per line. Also accepts Google Maps, Waze links, and DMS coordinates.
+      </div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-ghost" id="btn-parse-waypoints">↗ Parse Waypoints &amp; Route</button>
+      </div>
+    </div>
+
+    <!-- Alert -->
+    <div id="alert-bar">
+      <span>⚠</span>
+      <span id="alert-text"></span>
+    </div>
+
+    <!-- Timeline -->
+    <div id="wp-section" style="display:none">
+      <div class="section-label">Route Timeline (Sampled Stops)</div>
+      <div id="waypoint-list"></div>
+    </div>
+
+    <!-- Legend -->
+    <div>
+      <div class="section-label">Legend</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#3fb950"></div> Clear</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#79c0ff"></div> Cloudy</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e3b341"></div> Drizzle</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f85149"></div> Rain/Storm</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#d2a8ff"></div> Snow/Fog</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ═══════════════════ MAP PANEL ═══════════════════ -->
+  <div id="map-panel">
+    <div id="map"></div>
+
+    <div id="weather-overlay">
+      <button class="ov-close" id="ov-close">✕</button>
+      <div class="ov-name" id="ov-name">—</div>
+      <div class="ov-coords" id="ov-coords">—</div>
+      <div class="ov-grid" id="ov-grid"></div>
+    </div>
+
+    <div id="status-strip">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">Ready — enter start &amp; end or pick a preset</span>
+      <span style="margin-left:auto" id="status-time"></span>
+    </div>
+  </div>
+
+  <!-- ═══════════════════ RIGHT SIDEBAR ═══════════════════ -->
+  <aside class="right-sidebar">
+
+    <div>
+      <div class="section-label">Departure Date</div>
+      <input id="input-date" type="date">
+    </div>
+
+    <div>
+      <div class="section-label">Departure Time</div>
+      <input id="input-time" type="time">
+    </div>
+
+    <div>
+      <div class="section-label">Route Partitions (Density)</div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <input id="input-partitions" type="number" min="3" max="40" value="12" style="flex:1;">
+      </div>
+      <span style="font-size: 0.72rem; color: var(--muted); display: block; margin-top: 5px;">
+        More checkpoints = finer granularity. 3–40 range.
+      </span>
+    </div>
+
+    <hr class="sidebar-divider">
+
+    <div>
+      <div class="section-label">Quick Routes (Demo)</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn btn-ghost" data-preset="cdmx-cuernavaca">CDMX → Cuernavaca</button>
+        <button class="btn btn-ghost" data-preset="cdmx-puebla">CDMX → Puebla</button>
+        <button class="btn btn-ghost" data-preset="cdmx-toluca">CDMX → Toluca</button>
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+//  Moto WX — Smart Route Weather Forecaster
+//  Free APIs: Open-Meteo (weather) · OSRM (road routing) · Nominatim (geocode)
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Map init ─────────────────────────────────────────────────────────────────
+const map = L.map('map', { zoomControl: true }).setView([19.43, -99.13], 8);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  subdomains: 'abcd', maxZoom: 19
+}).addTo(map);
+
+// ── Default date/time to now ─────────────────────────────────────────────────
+(function initDateTime() {
+  const now = new Date();
+  document.getElementById('input-date').value = now.toISOString().split('T')[0];
+  document.getElementById('input-time').value =
+    String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+})();
+
+// ── State ────────────────────────────────────────────────────────────────────
+let routeMarkers = [];
+let roadPolyline = null;
+const riskColors = { HIGH: '#f85149', MOD: '#e3b341', OK: '#3fb950' };
+
+// ── Presets ──────────────────────────────────────────────────────────────────
+const PRESETS = {
+  'cdmx-cuernavaca': [
+    { name: 'CDMX (Zócalo)',        lat: 19.4326, lng: -99.1332 },
+    { name: 'Tlalpan',              lat: 19.2985, lng: -99.1590 },
+    { name: 'Tres Marías',          lat: 19.1000, lng: -99.1750 },
+    { name: 'Cuernavaca Centro',    lat: 18.9220, lng: -99.2340 },
+  ],
+  'cdmx-puebla': [
+    { name: 'CDMX (Zócalo)',        lat: 19.4326, lng: -99.1332 },
+    { name: 'Chalco',               lat: 19.2617, lng: -98.9077 },
+    { name: 'Río Frío (Paso montaña)', lat: 19.2300, lng: -98.6700 },
+    { name: 'San Martín Texmelucan', lat: 19.2900, lng: -98.4350 },
+    { name: 'Puebla Centro',        lat: 19.0414, lng: -98.2063 },
+  ],
+  'cdmx-toluca': [
+    { name: 'CDMX (Santa Fe)',      lat: 19.3600, lng: -99.2600 },
+    { name: 'La Marquesa',          lat: 19.2980, lng: -99.3800 },
+    { name: 'Lerma',                lat: 19.2900, lng: -99.5100 },
+    { name: 'Toluca Centro',        lat: 19.2826, lng: -99.6557 },
+  ],
+};
+
+// ── WMO weather code → label + color + icon ──────────────────────────────────
+function decodeWMO(code) {
+  if (code === 0)            return { label: 'Clear sky',       color: '#3fb950', icon: '☀️' };
+  if (code <= 2)             return { label: 'Partly cloudy',    color: '#79c0ff', icon: '⛅' };
+  if (code === 3)            return { label: 'Overcast',          color: '#6b7280', icon: '☁️' };
+  if (code <= 49)            return { label: 'Fog / Haze',        color: '#d2a8ff', icon: '🌫️' };
+  if (code <= 59)            return { label: 'Drizzle',           color: '#e3b341', icon: '🌦️' };
+  if (code <= 69)            return { label: 'Rain',              color: '#f85149', icon: '🌧️' };
+  if (code <= 79)            return { label: 'Snow',              color: '#d2a8ff', icon: '🌨️' };
+  if (code <= 84)            return { label: 'Rain showers',      color: '#f85149', icon: '🌧️' };
+  if (code <= 94)            return { label: 'Snow showers',      color: '#d2a8ff', icon: '🌨️' };
+  return                             { label: 'Thunderstorm',      color: '#f85149', icon: '⛈️' };
+}
+
+// ── Risk assessment ──────────────────────────────────────────────────────────
+function riskLevel(wmo, wind) {
+  if (wmo >= 80 || wmo >= 95) return 'HIGH';   // rain/snow showers, thunderstorm
+  if (wmo >= 51 && wmo <= 67) return 'MOD';    // drizzle / rain
+  if (wind > 40)              return 'MOD';    // high wind
+  return 'OK';
+}
+
+// ── Compass direction (16-point) ─────────────────────────────────────────────
+function getCompassDirection(angle) {
+  if (angle === null || angle === undefined) return '—';
+  const val = Math.floor((angle / 22.5) + 0.5);
+  const arr = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  return arr[(val % 16)];
+}
+
+// ── UI helpers ───────────────────────────────────────────────────────────────
+function setStatus(msg, state) {
+  state = state || 'idle';
+  document.getElementById('status-text').textContent = msg;
+  var dot = document.getElementById('status-dot');
+  dot.className = 'dot';
+  if (state === 'ok')   dot.classList.add('ok');
+  if (state === 'busy') dot.classList.add('busy');
+  if (state === 'err')  dot.classList.add('err');
+  document.getElementById('status-time').textContent =
+    state === 'ok' ? new Date().toLocaleTimeString('es-MX') : '';
+}
+
+function showAlert(msg) {
+  document.getElementById('alert-bar').classList.add('visible');
+  document.getElementById('alert-text').textContent = msg;
+}
+function hideAlert() { document.getElementById('alert-bar').classList.remove('visible'); }
+
+function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+// ── Get departure time from right sidebar ────────────────────────────────────
+function getDepartureTime() {
+  var dateVal = document.getElementById('input-date').value;
+  var timeVal = document.getElementById('input-time').value;
+  if (!dateVal || !timeVal) return new Date();  // fallback to now
+  var dt = new Date(dateVal + 'T' + timeVal);
+  return isNaN(dt.getTime()) ? new Date() : dt;
+}
+
+// ── Get partition count from right sidebar ───────────────────────────────────
+function getPartitionCount() {
+  var n = parseInt(document.getElementById('input-partitions').value) || 12;
+  return Math.max(3, Math.min(40, n));
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  DMS Coordinate Parser
+//  Handles: 19°25'57.4"N 99°07'59.5"W  |  19°25.957'N 99°07.992'W
+//           19 25 57 N, 99 07 59 W     |  N19°25'57.4" W99°07'59.5"
+// ══════════════════════════════════════════════════════════════════════════════
+function parseDMS(str) {
+  str = str.trim();
+  var latPat = /([NS])?\s*(\d{1,3})°?\s*(\d{1,2}(?:\.\d+)?)?'?\s*(\d{1,2}(?:\.\d+)?)?"?\s*([NS])?/i;
+  var latMatch = str.match(latPat);
+  if (!latMatch) return null;
+
+  var latDir = (latMatch[1] || latMatch[5] || '').toUpperCase();
+  if (latDir && latDir !== 'N' && latDir !== 'S') return null;
+
+  var remainder = str.substring(latMatch.index + latMatch[0].length).replace(/^[,;]\s*/, '').trim();
+  var lngPat = /([EW])?\s*(\d{1,3})°?\s*(\d{1,2}(?:\.\d+)?)?'?\s*(\d{1,2}(?:\.\d+)?)?"?\s*([EW])?/i;
+  var lngMatch = remainder.match(lngPat);
+  if (!lngMatch) return null;
+
+  var lngDir = (lngMatch[1] || lngMatch[5] || '').toUpperCase();
+  if (lngDir && lngDir !== 'E' && lngDir !== 'W') return null;
+  if (!latDir && !lngDir) return null;
+
+  function toDecimal(deg, min, sec, dir) {
+    var d = parseFloat(deg) || 0;
+    if (min) d += parseFloat(min) / 60;
+    if (sec) d += parseFloat(sec) / 3600;
+    if (dir === 'S' || dir === 'W') d = -d;
+    return d;
+  }
+
+  var effectiveLatDir = latDir || (lngDir === 'E' || lngDir === 'W' ? 'N' : null);
+  var effectiveLngDir = lngDir || (latDir === 'N' || latDir === 'S' ? (latDir === 'N' ? 'E' : 'W') : null);
+  if (!effectiveLatDir || !effectiveLngDir) return null;
+
+  var lat = toDecimal(latMatch[2], latMatch[3], latMatch[4], effectiveLatDir);
+  var lng = toDecimal(lngMatch[2], lngMatch[3], lngMatch[4], effectiveLngDir);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+
+  var latStr = Math.abs(lat).toFixed(4) + '°' + (lat >= 0 ? 'N' : 'S');
+  var lngStr = Math.abs(lng).toFixed(4) + '°' + (lng >= 0 ? 'E' : 'W');
+  return { lat: lat, lng: lng, name: latStr + ' ' + lngStr };
+}
+
+// ── Geocoding ────────────────────────────────────────────────────────────────
+async function resolveLocation(str) {
+  // Decimal lat,lng
+  var m = str.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]), name: parseFloat(m[1]).toFixed(3) + ', ' + parseFloat(m[2]).toFixed(3) };
+
+  // DMS
+  var dms = parseDMS(str);
+  if (dms) return dms;
+
+  // Google Maps @lat,lng
+  var gm = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (gm) return { lat: parseFloat(gm[1]), lng: parseFloat(gm[2]), name: 'Maps pin' };
+
+  // Waze ll=lat,lng
+  var wz = str.match(/waze\.com\/ul\?.*ll=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
+  if (wz) return { lat: parseFloat(wz[1]), lng: parseFloat(wz[2]), name: 'Waze pin' };
+
+  // Nominatim
+  var url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(str) + '&format=json&limit=1';
+  var r = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+  var d = await r.json();
+  if (!d.length) throw new Error('Could not find location: "' + str + '"');
+  return { lat: parseFloat(d[0].lat), lng: parseFloat(d[0].lon), name: d[0].display_name.split(',')[0] };
+}
+
+// ── Reverse geocode ──────────────────────────────────────────────────────────
+async function reverseGeocode(lat, lng) {
+  try {
+    var url = 'https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json';
+    var r = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+    var d = await r.json();
+    return d.address?.city || d.address?.town || d.address?.village ||
+           d.address?.municipality || d.address?.county || lat.toFixed(3) + ', ' + lng.toFixed(3);
+  } catch (e) {
+    return lat.toFixed(3) + ', ' + lng.toFixed(3);
+  }
+}
+
+// ── OSRM Road Router (free, no key) ──────────────────────────────────────────
+async function fetchRoadRoute(start, end) {
+  var url = 'https://router.project-osrm.org/route/v1/driving/' +
+    start.lng + ',' + start.lat + ';' + end.lng + ',' + end.lat +
+    '?overview=full&geometries=geojson&steps=false';
+  var r = await fetch(url);
+  if (!r.ok) throw new Error('OSRM returned ' + r.status);
+  var d = await r.json();
+  if (!d.routes || !d.routes.length) throw new Error('No road route found between these points.');
+  return d.routes[0];
+}
+
+// ── Open-Meteo Hourly Weather (14-day forecast, free, no key) ────────────────
+async function fetchHourlyWeather(lat, lng) {
+  var vars = [
+    'temperature_2m', 'apparent_temperature', 'precipitation',
+    'weathercode', 'windspeed_10m', 'winddirection_10m',
+    'relativehumidity_2m', 'precipitation_probability'
+  ].join(',');
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+    '&hourly=' + vars + '&timezone=auto&forecast_days=14';
+  var r = await fetch(url);
+  if (!r.ok) throw new Error('Weather API ' + r.status);
+  return await r.json();
+}
+
+// ── Sample points evenly along OSRM road geometry ────────────────────────────
+function sampleRoutePoints(geoJsonCoords, totalDurationSec, count) {
+  var coords = geoJsonCoords;
+  var samples = [];
+  for (var i = 0; i < count; i++) {
+    var fraction = i / (count - 1);
+    var idx = Math.min(Math.floor(fraction * (coords.length - 1)), coords.length - 1);
+    samples.push({
+      lat: coords[idx][1],
+      lng: coords[idx][0],
+      timeOffsetSeconds: fraction * totalDurationSec
+    });
+  }
+  return samples;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  ISO Timestamp Weather Lookup
+//  Matches the ETA hour exactly against Open-Meteo's hourly time array.
+//  Falls back to nearest-hour search if exact match fails.
+// ══════════════════════════════════════════════════════════════════════════════
+function findWeatherAtETA(wxData, stopETA) {
+  var hourly = wxData.hourly;
+
+  // Build ISO string matching Open-Meteo format: YYYY-MM-DDTHH:00
+  var targetISO = stopETA.getFullYear() + '-' +
+    String(stopETA.getMonth() + 1).padStart(2, '0') + '-' +
+    String(stopETA.getDate()).padStart(2, '0') + 'T' +
+    String(stopETA.getHours()).padStart(2, '0') + ':00';
+
+  // Exact match
+  var idx = hourly.time.indexOf(targetISO);
+
+  // Fallback: nearest-hour search
+  if (idx === -1) {
+    var targetMs = stopETA.getTime();
+    var bestDiff = Infinity;
+    idx = 0;
+    for (var j = 0; j < hourly.time.length; j++) {
+      var checkMs = new Date(hourly.time[j]).getTime();
+      var diff = Math.abs(checkMs - targetMs);
+      if (diff < bestDiff) { bestDiff = diff; idx = j; }
+    }
+  }
+
+  return {
+    temp:     hourly.temperature_2m[idx],
+    feels:    hourly.apparent_temperature[idx],
+    precip:   hourly.precipitation[idx],
+    wmo:      hourly.weathercode[idx],
+    wind:     hourly.windspeed_10m[idx],
+    windDir:  hourly.winddirection_10m[idx],
+    humidity: hourly.relativehumidity_2m[idx],
+    rainProb: hourly.precipitation_probability[idx],
+  };
+}
+
+// ── Clear map ────────────────────────────────────────────────────────────────
+function clearMap() {
+  routeMarkers.forEach(function(m) { map.removeLayer(m); });
+  routeMarkers = [];
+  if (roadPolyline) { map.removeLayer(roadPolyline); roadPolyline = null; }
+  document.getElementById('waypoint-list').innerHTML = '';
+  document.getElementById('wp-section').style.display = 'none';
+  document.getElementById('weather-overlay').classList.remove('visible');
+}
+
+// ── Build Leaflet circle marker ──────────────────────────────────────────────
+function makeMarker(wp, wx, stopName, timeStr, index, total) {
+  var decoded = decodeWMO(wx.wmo);
+  var risk = riskLevel(wx.wmo, wx.wind);
+
+  var svgIcon = L.divIcon({
+    html: '<div style="' +
+      'width:32px;height:32px;border-radius:50%;' +
+      'background:' + decoded.color + ';border:3px solid ' + riskColors[risk] + ';' +
+      'display:flex;align-items:center;justify-content:center;' +
+      'font-size:15px;box-shadow:0 0 10px ' + decoded.color + '66;' +
+      'cursor:pointer;' +
+    '">' + decoded.icon + '</div>',
+    className: '',
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+
+  var m = L.marker([wp.lat, wp.lng], { icon: svgIcon }).addTo(map);
+  m.on('click', function() { showOverlay(stopName, wp, wx, timeStr, index, total, risk); });
+  return { marker: m, color: decoded.color, risk: risk, wx: wx, wp: wp, stopName: stopName, timeStr: timeStr };
+}
+
+// ── Weather overlay card ─────────────────────────────────────────────────────
+function showOverlay(name, wp, wx, timeStr, index, total, risk) {
+  var decoded = decodeWMO(wx.wmo);
+  document.getElementById('ov-name').textContent = decoded.icon + ' ' + name;
+  document.getElementById('ov-coords').textContent =
+    wp.lat.toFixed(4) + ', ' + wp.lng.toFixed(4) + ' · Stop ' + (index + 1) + '/' + total + ' · ETA ' + timeStr;
+
+  var grid = document.getElementById('ov-grid');
+  grid.innerHTML = '';
+  var stats = [
+    { label: 'Condition',  value: decoded.label },
+    { label: 'Risk',       value: risk,                        color: riskColors[risk] },
+    { label: 'Temp',       value: wx.temp + '°C' },
+    { label: 'Feels like', value: wx.feels + '°C' },
+    { label: 'Wind',       value: wx.wind + ' km/h (' + getCompassDirection(wx.windDir) + ')' },
+    { label: 'Humidity',   value: wx.humidity + '%' },
+    { label: 'Precip now', value: wx.precip + ' mm' },
+    { label: 'Rain prob',  value: wx.rainProb !== null ? wx.rainProb + '%' : 'N/A' },
+  ];
+  for (var i = 0; i < stats.length; i++) {
+    var s = stats[i];
+    grid.innerHTML += '<div class="ov-stat">' +
+      '<span class="ov-stat-label">' + s.label + '</span>' +
+      '<span class="ov-stat-value" style="' + (s.color ? 'color:' + s.color : '') + '">' + s.value + '</span>' +
+    '</div>';
+  }
+
+  document.getElementById('weather-overlay').classList.add('visible');
+}
+
+document.getElementById('ov-close').addEventListener('click', function() {
+  document.getElementById('weather-overlay').classList.remove('visible');
+});
+
+// ── Render sidebar timeline list ─────────────────────────────────────────────
+function renderTimeline(stops, departureDate) {
+  var list = document.getElementById('waypoint-list');
+  list.innerHTML = '';
+  document.getElementById('wp-section').style.display = 'block';
+
+  for (var i = 0; i < stops.length; i++) {
+    var s = stops[i];
+    var decoded = decodeWMO(s.wx.wmo);
+    var risk = riskLevel(s.wx.wmo, s.wx.wind);
+
+    var row = document.createElement('div');
+    row.className = 'wp-row';
+    row.innerHTML =
+      '<div class="wp-dot" style="background:' + decoded.color + '"></div>' +
+      '<div class="wp-name" title="' + s.stopName + '">' + decoded.icon + ' ' + s.stopName + '</div>' +
+      '<div class="wp-time">' + s.timeStr + '</div>' +
+      '<div class="wp-badge" style="background:' + riskColors[risk] + '22;color:' + riskColors[risk] + '">' + s.wx.temp + '°C</div>';
+
+    (function(idx, name, wp, wx, timeStr, risk) {
+      row.addEventListener('click', function() {
+        map.setView([wp.lat, wp.lng], 12);
+        showOverlay(name, wp, wx, timeStr, idx, stops.length, risk);
+      });
+    })(i, s.stopName, s.wp, s.wx, s.timeStr, risk);
+
+    list.appendChild(row);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MAIN FLOW — Start → End (OSRM routing + ISO-matched weather at ETAs)
+// ══════════════════════════════════════════════════════════════════════════════
+async function computeRoute(startObj, endObj) {
+  hideAlert();
+  clearMap();
+
+  var parseBtn = document.getElementById('btn-route');
+  var wpBtn = document.getElementById('btn-parse-waypoints');
+  parseBtn.disabled = true;
+  if (wpBtn) wpBtn.disabled = true;
+
+  // Read right-sidebar settings
+  var departureTime = getDepartureTime();
+  var partitionCount = getPartitionCount();
+
+  // 1. Get road route from OSRM
+  setStatus('Fetching real road route via OSRM…', 'busy');
+  var route = await fetchRoadRoute(startObj, endObj);
+  var totalDistKm = (route.distance / 1000).toFixed(0);
+  var totalMin = Math.round(route.duration / 60);
+
+  // 2. Draw the actual road polyline
+  var leafCoords = route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+  roadPolyline = L.polyline(leafCoords, {
+    color: '#79c0ff', weight: 4, opacity: 0.75
+  }).addTo(map);
+  map.fitBounds(roadPolyline.getBounds(), { padding: [40, 40] });
+
+  // 3. Sample points along the route
+  setStatus('Route: ' + totalDistKm + ' km, ~' + totalMin + ' min. Sampling ' + partitionCount + ' checkpoints…', 'busy');
+  var samples = sampleRoutePoints(route.geometry.coordinates, route.duration, partitionCount);
+
+  // 4. Reverse-geocode sampled points for readable names
+  for (var i = 0; i < samples.length; i++) {
+    var s = samples[i];
+    if (i === 0) {
+      s.name = 'Start: ' + startObj.name;
+    } else if (i === samples.length - 1) {
+      s.name = 'End: ' + endObj.name;
+    } else {
+      try { s.name = await reverseGeocode(s.lat, s.lng); } catch (e) { s.name = 'Stop ' + (i + 1); }
+      await sleep(250);
+    }
+  }
+
+  // 5. Fetch hourly weather for each sample, match to ETA via ISO timestamp
+  var stops = [];
+  var highRiskCount = 0;
+
+  for (var i = 0; i < samples.length; i++) {
+    var s = samples[i];
+    setStatus('Weather ' + (i + 1) + '/' + samples.length + ' — ' + s.name, 'busy');
+
+    try {
+      var wxData = await fetchHourlyWeather(s.lat, s.lng);
+      var stopETA = new Date(departureTime.getTime() + s.timeOffsetSeconds * 1000);
+      var wx = findWeatherAtETA(wxData, stopETA);
+
+      var timeStr = stopETA.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
+      var r = makeMarker(s, wx, s.name, timeStr, i, samples.length);
+      if (r.risk === 'HIGH') highRiskCount++;
+
+      stops.push({ wx: r.wx, wp: r.wp, stopName: r.stopName, timeStr: r.timeStr, risk: r.risk });
+    } catch (e) {
+      setStatus('Error at ' + s.name + ': ' + e.message, 'err');
+      console.error(e);
+    }
+
+    await sleep(40);
+  }
+
+  // 6. Render timeline
+  renderTimeline(stops, departureTime);
+
+  // 7. Summary
+  var summary = highRiskCount > 0
+    ? '⚠ ' + highRiskCount + '/' + stops.length + ' stops with HIGH risk · ' + totalDistKm + ' km · ~' + totalMin + ' min'
+    : '✓ Route looks rideable · ' + totalDistKm + ' km · ~' + totalMin + ' min';
+  setStatus(summary, highRiskCount > 0 ? 'err' : 'ok');
+  parseBtn.disabled = false;
+  if (wpBtn) wpBtn.disabled = false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MULTI-STOP FLOW — Waypoints, each segment routed through OSRM
+// ══════════════════════════════════════════════════════════════════════════════
+async function runMultiStopRoute(waypoints) {
+  if (waypoints.length < 2) {
+    showAlert('Need at least 2 waypoints for a route.');
+    return;
+  }
+  if (waypoints.length > 15) {
+    showAlert('Max 15 waypoints to stay within rate limits. Trimming to first 15.');
+    waypoints = waypoints.slice(0, 15);
+  }
+
+  hideAlert();
+  clearMap();
+
+  var parseBtn = document.getElementById('btn-route');
+  var wpBtn = document.getElementById('btn-parse-waypoints');
+  parseBtn.disabled = true;
+  if (wpBtn) wpBtn.disabled = true;
+
+  var departureTime = getDepartureTime();
+  var partitionCount = getPartitionCount();
+
+  setStatus('Routing ' + (waypoints.length - 1) + ' segment(s) through OSRM…', 'busy');
+
+  // 1. Reverse-geocode unnamed waypoints
+  for (var i = 0; i < waypoints.length; i++) {
+    if (waypoints[i].name.match(/^-?\d|Maps pin|Waze pin|Custom Point/)) {
+      try { waypoints[i].name = await reverseGeocode(waypoints[i].lat, waypoints[i].lng); } catch (e) {}
+      await sleep(250);
+    }
+  }
+
+  // 2. Route each consecutive pair through OSRM
+  var segments = [];
+  var totalDist = 0;
+  var totalDur = 0;
+
+  for (var i = 0; i < waypoints.length - 1; i++) {
+    setStatus('Routing segment ' + (i + 1) + '/' + (waypoints.length - 1) + ': ' + waypoints[i].name + ' → ' + waypoints[i + 1].name, 'busy');
+    try {
+      var rt = await fetchRoadRoute(waypoints[i], waypoints[i + 1]);
+      segments.push({ route: rt, from: waypoints[i], to: waypoints[i + 1] });
+      totalDist += rt.distance;
+      totalDur += rt.duration;
+    } catch (e) {
+      setStatus('OSRM error on segment ' + (i + 1) + ': ' + e.message + '. Skipping.', 'err');
+      console.error(e);
+    }
+    await sleep(100);
+  }
+
+  if (!segments.length) {
+    showAlert('Could not route any segments. Check your waypoints.');
+    parseBtn.disabled = false;
+    if (wpBtn) wpBtn.disabled = false;
+    return;
+  }
+
+  // 3. Distribute partition count proportionally across segments (min 2 per segment)
+  var segSamples = segments.map(function(seg) {
+    return Math.max(2, Math.round((seg.route.distance / totalDist) * partitionCount));
+  });
+  var diff = partitionCount - segSamples.reduce(function(a, b) { return a + b; }, 0);
+  if (diff > 0 && segSamples.length > 0) segSamples[segSamples.length - 1] += diff;
+
+  // 4. Sample points from each segment
+  var allSamples = [];
+  var cumulativeDur = 0;
+  var allLeafCoords = [];
+
+  for (var s = 0; s < segments.length; s++) {
+    var seg = segments[s];
+    var lc = seg.route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+    allLeafCoords = allLeafCoords.concat(lc);
+
+    var samples = sampleRoutePoints(seg.route.geometry.coordinates, seg.route.duration, segSamples[s]);
+
+    for (var j = 0; j < samples.length; j++) {
+      var sp = samples[j];
+      sp.timeOffsetSeconds = cumulativeDur + sp.timeOffsetSeconds;
+      if (j === 0 && s === 0) {
+        sp.name = 'Start: ' + seg.from.name;
+      } else if (j === samples.length - 1 && s === segments.length - 1) {
+        sp.name = 'End: ' + seg.to.name;
+      } else if (j === 0) {
+        sp.name = seg.from.name;
+      } else if (j === samples.length - 1) {
+        sp.name = seg.to.name;
+      } else {
+        sp.name = '';
+      }
+      allSamples.push(sp);
+    }
+
+    cumulativeDur += seg.route.duration;
+  }
+
+  // Reverse geocode unnamed intermediate samples
+  for (var k = 0; k < allSamples.length; k++) {
+    if (!allSamples[k].name) {
+      try { allSamples[k].name = await reverseGeocode(allSamples[k].lat, allSamples[k].lng); } catch (e) { allSamples[k].name = 'Waypoint'; }
+      await sleep(250);
+    }
+  }
+
+  // 5. Draw combined road polyline
+  roadPolyline = L.polyline(allLeafCoords, {
+    color: '#79c0ff', weight: 4, opacity: 0.75
+  }).addTo(map);
+  map.fitBounds(roadPolyline.getBounds(), { padding: [40, 40] });
+
+  // 6. Fetch weather at each sample point
+  var stops = [];
+  var highRiskCount = 0;
+
+  for (var i = 0; i < allSamples.length; i++) {
+    var sp = allSamples[i];
+    setStatus('Weather ' + (i + 1) + '/' + allSamples.length + ' — ' + sp.name, 'busy');
+
+    try {
+      var wxData = await fetchHourlyWeather(sp.lat, sp.lng);
+      var stopETA = new Date(departureTime.getTime() + sp.timeOffsetSeconds * 1000);
+      var wx = findWeatherAtETA(wxData, stopETA);
+
+      var timeStr = stopETA.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
+      var r = makeMarker(sp, wx, sp.name, timeStr, i, allSamples.length);
+      if (r.risk === 'HIGH') highRiskCount++;
+
+      stops.push({ wx: r.wx, wp: r.wp, stopName: r.stopName, timeStr: r.timeStr, risk: r.risk });
+    } catch (e) {
+      setStatus('Error at ' + sp.name + ': ' + e.message, 'err');
+      console.error(e);
+    }
+
+    await sleep(40);
+  }
+
+  // 7. Render
+  renderTimeline(stops, departureTime);
+
+  var km = (totalDist / 1000).toFixed(0);
+  var mins = Math.round(totalDur / 60);
+  var summary = highRiskCount > 0
+    ? '⚠ ' + highRiskCount + '/' + stops.length + ' stops with HIGH risk · ' + km + ' km · ~' + mins + ' min'
+    : '✓ Route looks rideable · ' + km + ' km · ~' + mins + ' min';
+  setStatus(summary, highRiskCount > 0 ? 'err' : 'ok');
+  parseBtn.disabled = false;
+  if (wpBtn) wpBtn.disabled = false;
+}
+
+// ── Parse raw input (waypoints mode) ─────────────────────────────────────────
+function parseWaypointInput(raw) {
+  var lines = raw.trim().split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+  var waypoints = [];
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+
+    // Decimal lat,lng
+    var m = line.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    if (m) {
+      waypoints.push({ lat: parseFloat(m[1]), lng: parseFloat(m[2]), name: parseFloat(m[1]).toFixed(3) + ', ' + parseFloat(m[2]).toFixed(3) });
+      continue;
+    }
+    // DMS
+    var dms = parseDMS(line);
+    if (dms) { waypoints.push(dms); continue; }
+    // Google Maps @lat,lng
+    var gm = line.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (gm) { waypoints.push({ lat: parseFloat(gm[1]), lng: parseFloat(gm[2]), name: 'Maps pin' }); continue; }
+    // Waze ll=lat,lng
+    var wz = line.match(/waze\.com\/ul\?.*ll=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
+    if (wz) { waypoints.push({ lat: parseFloat(wz[1]), lng: parseFloat(wz[2]), name: 'Waze pin' }); continue; }
+  }
+  return waypoints;
+}
+
+// ── Event Listeners ──────────────────────────────────────────────────────────
+
+// Toggle advanced multi-stop section
+document.getElementById('toggle-advanced').addEventListener('click', function() {
+  var sec = document.getElementById('advanced-section');
+  var link = document.getElementById('toggle-advanced');
+  if (sec.style.display === 'none') {
+    sec.style.display = 'block';
+    link.textContent = '− Hide Multi-Stop Mode';
+  } else {
+    sec.style.display = 'none';
+    link.textContent = '+ Multi-Stop / Waypoints Mode';
+  }
+});
+
+// Start → End route
+document.getElementById('btn-route').addEventListener('click', async function() {
+  var startStr = document.getElementById('input-start').value.trim();
+  var endStr = document.getElementById('input-end').value.trim();
+
+  if (!startStr || !endStr) {
+    showAlert('Please enter both a Start and Destination location.');
+    return;
+  }
+
+  try {
+    setStatus('Resolving locations…', 'busy');
+    var results = await Promise.all([resolveLocation(startStr), resolveLocation(endStr)]);
+    var startObj = results[0];
+    var endObj = results[1];
+    document.getElementById('input-start').value = startObj.name;
+    document.getElementById('input-end').value = endObj.name;
+    await computeRoute(startObj, endObj);
+  } catch (e) {
+    showAlert(e.message);
+    setStatus('Failed to resolve locations.', 'err');
+    document.getElementById('btn-route').disabled = false;
+    var wpBtn = document.getElementById('btn-parse-waypoints');
+    if (wpBtn) wpBtn.disabled = false;
+  }
+});
+
+// Multi-stop waypoints → route
+document.getElementById('btn-parse-waypoints').addEventListener('click', async function() {
+  var raw = document.getElementById('raw-input').value.trim();
+  if (!raw) { showAlert('Paste waypoints or city names first.'); return; }
+
+  var waypoints = parseWaypointInput(raw);
+
+  // If nothing parsed as coords, try each line as a city name
+  if (waypoints.length === 0) {
+    var lines = raw.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+    setStatus('Geocoding ' + lines.length + ' city names…', 'busy');
+    for (var i = 0; i < lines.length; i++) {
+      try { var loc = await resolveLocation(lines[i]); waypoints.push(loc); }
+      catch (e) { console.warn('Skipping "' + lines[i] + '": ' + e.message); }
+      await sleep(300);
+    }
+  }
+
+  if (waypoints.length < 2) {
+    showAlert('Could not resolve at least 2 locations. Check your input.');
+    setStatus('Ready — enter start & end or pick a preset');
+    return;
+  }
+
+  await runMultiStopRoute(waypoints);
+});
+
+// Preset buttons
+document.querySelectorAll('[data-preset]').forEach(function(btn) {
+  btn.addEventListener('click', async function() {
+    var key = btn.dataset.preset;
+    var wps = PRESETS[key];
+    if (!wps || wps.length < 2) return;
+
+    document.getElementById('input-start').value = wps[0].name;
+    document.getElementById('input-end').value = wps[wps.length - 1].name;
+
+    // Route through all preset waypoints for accurate intermediate stops
+    await runMultiStopRoute(wps.map(function(w) { return { lat: w.lat, lng: w.lng, name: w.name }; }));
+  });
+});
+
+// Enter key in start/end inputs triggers route
+['input-start', 'input-end'].forEach(function(id) {
+  document.getElementById(id).addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') document.getElementById('btn-route').click();
+  });
+});
+</script>
+</body>
+</html>

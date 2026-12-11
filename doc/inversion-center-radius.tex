@@ -1,0 +1,348 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black}
+
+\newcommand{\vc}[1]{\mathbf{#1}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+
+\title{Inversion center \& radius from a dodecahedron face\\[2pt]
+\large exact construction in the \texttt{120\_Cell\_dev} app}
+\author{Investigation notes}
+\date{July 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The ``hyperbolic'' tab (and the related ``M\"obius'' tab) lets the user click a
+face of a dodecahedron; a spherical inversion is then applied with a
+face-dependent \emph{center} and \emph{radius}, and the reflected dodecahedra
+grow into a hyperbolic dodecahedron honeycomb. This note documents the
+\emph{exact} computation of that center and radius from a clicked face, and
+then characterizes the geometry precisely (dihedral angle, hyperbolic model,
+and the subtlety of iterating the construction). All formulas are verified
+numerically against the actual dodecahedron in \texttt{src/data/dodec.ts}.
+\end{abstract}
+
+\section{The construction in one block}
+
+Given a clicked face with five world-space vertices $\vc v_0,\dots,\vc v_4$ and
+an outward unit normal $\hat{\vc n}$:
+\[
+\begin{aligned}
+\rho        &= \norm{\,\operatorname{circumcenter}(\vc v_0,\vc v_1,\vc v_2)-\vc v_0\,} &&\text{(face circumradius)}\\
+R          &= \varphi\,\rho &&\text{(inversion radius, } \varphi=\tfrac{1+\sqrt5}{2}\text{)}\\
+\mathrm{offset} &= \sqrt{R^{2}-\rho^{2}}=\rho\sqrt{\varphi} &&\text{(Pythagorean lift along the normal)}\\
+\vc a      &= \operatorname{circumcenter}(\vc v_0,\vc v_1,\vc v_2)+\mathrm{offset}\cdot\hat{\vc n} &&\text{(\textbf{inversion center}, a point)}\\
+r          &= \norm{\vc a-\vc v_0}=R &&\text{(\textbf{inversion radius}, a scalar)}
+\end{aligned}
+\]
+and the inversion applied to every vertex $\vc x$ of the source cell,
+\[
+\boxed{\;\sigma(\vc x;\vc a,r)=\vc a+\frac{r^{2}}{\norm{\vc x-\vc a}^{2}}\,(\vc x-\vc a)\;}
+\]
+The new cell is the image of the source under $\sigma$ and shares the clicked
+face with the source, because the inversion sphere passes through all five
+face vertices (they are fixed points of $\sigma$).
+
+The two non-obvious choices are (i) the \emph{circumcenter} of the face (not its
+centroid) as the base point, and (ii) lifting the center \emph{along the
+normal} by exactly $\sqrt{R^{2}-\rho^{2}}$ so the sphere is tangent to the
+face's circumcircle. The multiplier $\varphi=1.61803\ldots$ is the project's
+default size parameter (\texttt{defaultSpawnRadius}).
+
+\section{Where this lives in the code}
+
+The app is TypeScript\,+\,three.js, bundled by Vite. The ``hyperbolic'' tab
+uses a regular \emph{dodecahedron} (\texttt{DODEC\_SPEC},
+\texttt{src/data/dodec.ts}); the ``M\"obius'' tab uses a \emph{cube} grid
+(\texttt{CUBE\_SPEC}). Both run the same \texttt{DodecScene} engine---only the
+polyhedron \texttt{spec} differs---so the formulas are polyhedron-agnostic.
+
+The click$\to$inversion flow:
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Step & line & What it does\\
+\midrule
+Raycast face        & \texttt{:1635 raycastFace} & screen $\to$ global face id\\
+3D circumcenter     & \texttt{:659 computeCircumcenter3D} & face circumcircle center\\
+Face world data     & \texttt{:1360 faceWorldData} & world face center $+$ outward normal\\
+Face world verts    & \texttt{:1375 faceWorldVertices} & the 5 face vertices\\
+Grid reflection     & \texttt{:1100 invertGridFromFace} & the construction, all instances\\
+Single reflection   & \texttt{:1046 reflectFromFace} & the construction, one child\\
+Animated spawn      & \texttt{:1279 instantSpawn} & offset grows $0\to\sqrt{R^{2}-\rho^{2}}$\\
+Snap-to-face        & \texttt{:1344 computeFaceInversionConfig} & returns $\{\vc a,r\}$\\
+Inversion kernel    & \texttt{:560 invertVertices} & $\sigma(\vc x;\vc a,r)$ per vertex\\
+Orientation fix     & \texttt{:602 ensureOutwardNormals} & reverse flipped windings\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\footnotesize All entries are in \texttt{src/scene/DodecScene.ts}.
+
+All four spawn paths use the identical circumcenter\,$+$\,Pythagorean-offset
+construction. The canonical block (\texttt{invertGridFromFace}, lines
+1100--1112):
+{\small\begin{verbatim}
+const circumcenter  = computeCircumcenter3D(verts[0], verts[1], verts[2]);
+const circumradius  = circumcenter.distanceTo(verts[0]);
+const targetRadius  = clamp(this.defaultSpawnRadius * circumradius); // phi*rho
+const offset        = Math.sqrt(targetRadius*targetRadius - circumradius*circumradius);
+const center        = circumcenter.clone().addScaledVector(data.normal, offset);
+const actualRadius  = center.distanceTo(verts[0]);               // = targetRadius
+\end{verbatim}}
+with \texttt{defaultSpawnRadius = 1.618} (\texttt{DodecScene.ts:816}) and clamps
+\texttt{MIN\_RADIUS = 0.05}, \texttt{MAX\_RADIUS = 25.0} (\texttt{:74}).
+
+\section{Why the circumcenter, not the centroid}
+
+Spherical inversion is conformal and circle-preserving, so the five vertices
+of a face---original or recursively inverted---are always \emph{concyclic} (on
+one circle). For concyclic points, the circumcenter of any three of them is
+the center of that circle, and a point on the line through the circumcenter
+perpendicular to the circle's plane is equidistant from every point on the
+circle (Pythagoras). The face normal \emph{is} that perpendicular (inversion
+preserves angles), so centering the inversion sphere on the normal through the
+\emph{circumcenter} guarantees it passes through all five face vertices
+simultaneously, at any recursion depth. The centroid would not: after the
+first inversion, centroid $\neq$ circumcenter, and a centroid-based sphere
+would miss the vertices so the new cell would not share the face cleanly.
+\texttt{computeCircumcenter3D(a,b,c)} projects the triangle into its own plane,
+takes the 2-D circumcenter, and unprojects; any three of the five face vertices
+give the same point.
+
+\section{Why this is a hyperbolic construction}
+
+Two facts make the single inversion a hyperbolic reflection (an isometry of
+$\mathbb{H}^{3}$ in the conformal ball model):
+
+\begin{enumerate}
+\item \textbf{Sphere through the face} $\Rightarrow$ the image cell shares the
+face (the sphere is fixed pointwise along the face's circumcircle; the
+inversion sphere \emph{is} the shared face-sphere). This gives a face-to-face
+gluing.
+\item \textbf{The face-sphere is orthogonal to a ball centered at the
+dodecahedron's center.} The sphere center lies on the outward normal through the
+face circumcenter at distance $\lvert\vc a\rvert=r_{\mathrm{in}}+\mathrm{offset}$
+from the cell center, with radius $R=\varphi\rho$. A sphere is orthogonal to a
+ball of radius $B$ centered at the cell center iff
+$\lvert\vc a\rvert^{2}=R^{2}+B^{2}$, i.e.\ $B^{2}=\lvert\vc a\rvert^{2}-R^{2}$.
+For the dodecahedron this is \emph{positive for every $k\ge 1$}:
+\[
+B(k)^{2}=\bigl(r_{\mathrm{in}}+\rho\sqrt{k^{2}-1}\bigr)^{2}-(k\rho)^{2}
+       =(r_{\mathrm{in}}^{2}-\rho^{2})+2\,r_{\mathrm{in}}\rho\sqrt{k^{2}-1}>0.
+\]
+Inversions in spheres orthogonal to a common boundary ball are exactly the
+hyperbolic reflections of that ball model, so the first inversion is a genuine
+hyperbolic isometry and the first child is a \emph{congruent} regular
+hyperbolic dodecahedron glued face-to-face to the parent.
+\end{enumerate}
+
+\section{The dodecahedron's own golden-ratio geometry}
+
+The seed dodecahedron (\texttt{dodec.ts}) is saturated with
+$\varphi=(1+\sqrt5)/2$. With the cube-corners-at-$\pm1$ convention used in the
+file:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+quantity & value & relation\\
+\midrule
+edge length $a$                       & 1.236068 & $2/\varphi=\sqrt5-1$\\
+face circumradius $\rho$               & 1.051462 & $a/(2\sin36^{\circ})$\\
+cell inradius $r_{\mathrm{in}}$ (center$\to$face) & 1.376382 & $\rho\,\varphi^{2}/2$\\
+cell midradius (center$\to$edge-mid)   & 1.618034 & $\varphi$ exactly\\
+cell circumradius (center$\to$vertex)  & 1.732051 & $\sqrt3$ exactly\\
+Euclidean dodec dihedral              & $116.5651^{\circ}$ & $\arccos(-1/\sqrt5)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The inversion radius is $R=\varphi\rho$. The lift is
+$\mathrm{offset}=\sqrt{R^{2}-\rho^{2}}=\rho\sqrt{\varphi^{2}-1}=\rho\sqrt{\varphi}$
+(using $\varphi^{2}-1=\varphi$). The construction's two free-looking constants,
+$\varphi\rho$ and $\rho\sqrt{\varphi}$, are the same $\varphi$ in two guises.
+
+\section{Dihedral angle and the regular honeycombs}
+
+For a closed, edge-to-edge, regular Coxeter honeycomb $\{5,3,q\}$ ($q$
+dodecahedra at each edge) the cell dihedral must be $2\pi/q$. The dihedral of
+the conformal dodecahedron is a function of the multiplier $k=R/\rho$:
+
+\begin{itemize}
+\item It is \emph{regular}: all 30 edges identical (verified to $\sim10^{-14}$).
+\item As $k\to\infty$ the face-spheres flatten to the face planes and the
+dihedral $\to$ the Euclidean $116.565^{\circ}$ (no tiling).
+\item It has a \emph{minimum of exactly $60^{\circ}$} at $k\approx1.2584$---the
+ideal $\{5,3,6\}$ honeycomb (vertices at infinity, 6 cells/edge).
+\item It rises back through the family; the three regular dodecahedral
+honeycombs of $\mathbb{H}^{3}$ sit at:
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+honeycomb & dihedral & cells/edge & multiplier $k=R/\rho$\\
+\midrule
+$\{5,3,4\}$ order-4 & $90^{\circ}$ & 4 & $\approx 3.35182$\\
+$\{5,3,5\}$ order-5 & $72^{\circ}$ & 5 & $\approx 1.90211$ (rising branch)\\
+$\{5,3,6\}$ ideal    & $60^{\circ}$ & 6 & $\approx 1.25841$ (family minimum)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The project's default $k=\varphi=1.61803$ gives a dihedral of
+$66.0086^{\circ}$, i.e.\ $360/66.0086\approx 5.454$ cells per edge---not an
+integer.} Thus $\varphi$ sits between $\{5,3,5\}$ ($72^{\circ}$) and the ideal
+$\{5,3,6\}$ ($60^{\circ}$) and is \emph{not itself a closed Coxeter honeycomb
+angle}. The construction still yields a clean face-to-face gluing of congruent
+first-generation cells; what it does \emph{not} do at $k=\varphi$ is tile all of
+$\mathbb{H}^{3}$ edge-to-edge without overlap (that needs one of the three
+angles above).
+
+\section{\texorpdfstring{Iteration: why the fixed-$\varphi$ formula drifts}{Iteration: why the fixed-phi formula drifts}}
+
+The first inversion is a hyperbolic isometry of the ball $B(\varphi)$, so the
+\emph{first child is congruent to the parent}. The catch is how the next sphere
+is chosen: the code re-derives every face-sphere from the current (already
+distorted) face with the \emph{fixed} recipe
+$R=\varphi\cdot(\text{that face's circumradius})$,
+$\vc a=\operatorname{circumcenter}+\sqrt{R^{2}-\rho^{2}}\,\hat{\vc n}$. This
+recipe is \emph{not M\"obius-covariant}: an inversion does not carry
+circumcenters to circumcenters, nor preserve Euclidean circumradii, so the
+sphere the recipe builds on a \emph{child's} face is generally not the
+M\"obius image of the parent's face-sphere---and hence not orthogonal to the
+parent's ball $B$.
+
+Measured on the actual dodecahedron (orthogonality $B^{2}=\lvert\vc a\rvert^{2}-R^{2}$;
+the parent ball has $B^{2}=4.47062$):
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+generation & face-sphere $B^{2}$ values (non-glued faces)\\
+\midrule
+0 (parent) & $4.4706$ for all 12 faces (symmetric)\\
+1 (child)   & $4.793$ (5 faces), $5.209$ (5 faces), $5.064$ (1 face); \\
+            & the glued face reads $-2.893$ (invalid---expected: never reflect back through it)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The child's faces are orthogonal to three different, \emph{larger} balls---not
+the parent's---so the child is not congruent to the parent in a single
+$\mathbb{H}^{3}$ model, and the model ball drifts ($\sim3$--$8\%$ per
+generation).
+
+This is \emph{not special to $\varphi$}: scanning $k$ from $1$ to $10$, the
+drift $\max\lvert B_{\mathrm{child}}^{2}-B_{\mathrm{parent}}^{2}\rvert$ never
+reaches zero (minimum $\approx0.55$ at $k\approx1.418$, dihedral
+$\approx61.8^{\circ}$). No fixed multiplier makes the
+``$\varphi\times\text{circumradius}$'' recipe exactly isometry-covariant,
+because the recipe itself is not preserved by M\"obius maps.
+
+\paragraph{Implication.} The app builds a self-similar \emph{tree} of
+face-glued conformal dodecahedra (each child is a M\"obius image of a regular
+dodecahedron and shares one face with its parent)---a legitimate, elegant
+hyperbolic-style honeycomb. For an \emph{exactly regular, congruent-cell}
+Coxeter honeycomb ($\{5,3,4\}/\{5,3,5\}/\{5,3,6\}$), each face-sphere would
+instead have to be chosen \textbf{orthogonal to one fixed boundary ball}---the
+isometry-correct sphere per face---which is a per-face radius
+$\rho_{\text{face}}\,k_{\text{honeycomb}}$ only on the very first cell and a
+different, geometry-derived value on every cell thereafter, not the global
+$\varphi\cdot\text{circumradius}$ shortcut. A concrete refinement, if a true
+regular honeycomb is desired, is to fix $B$ once (pick $k$ from the table in
+\S6) and compute each face-sphere as the unique sphere through that face's
+vertices orthogonal to $B$.
+
+\section{Re-orienting the face normals after each iteration}
+\sloppy
+
+Spherical inversion $\sigma(\vc x)=\vc a+\frac{r^{2}}{\norm{\vc x-\vc a}^{2}}(\vc x-\vc a)$ is
+\textbf{orientation-reversing}: it is conformal but acts like a reflection (its
+Jacobian has negative determinant), so a source dodecahedron wound CCW-outward
+becomes, after inversion, wound the opposite way---its face normals would point
+\emph{inward} on the new cell. Left uncorrected the new cell renders inside-out,
+and worse, the \emph{next} click's outward normal (which decides which side of
+the face the inversion center is placed on) would be wrong, putting the center
+on the parent's side so the child overlaps the parent instead of tiling outward.
+
+The fix is \texttt{ensureOutwardNormals} (\texttt{DodecScene.ts:602}), run after
+\emph{every} inversion in every code path (\texttt{reflectFromFace},
+\texttt{invertGridFromFace}, the animated \texttt{finalizeAnimation} /
+\texttt{refreshAnimationTask}, \texttt{startEmission},
+\texttt{updateEmissionDrag}, and the live preview). Per face, recomputed from the
+freshly inverted vertices:
+\begin{enumerate}
+\item Polyhedron center $\vc c$ = centroid of all 20 inverted vertices.
+\item Face centroid $\vc c_f$ = average of the face's 5 vertices; face normal
+      $\vc n_f=(\vc v_1-\vc v_0)\times(\vc v_2-\vc v_0)$ (first 3 vertices).
+\item Test $\vc n_f\cdot(\vc c_f-\vc c)$. If $<0$ the normal points toward the
+      interior $\Rightarrow$ the winding is wrong for this face.
+\item Fix: reverse that face's winding $[0,1,2,3,4]\to[0,4,3,2,1]$ (keep vertex
+      0, reverse the rest), flipping its normal outward.
+\item A new faces array is returned only if some face changed.
+\end{enumerate}
+The correction is \textbf{per face, not a single global flip}, deliberately: the
+image of a convex dodecahedron under a sphere inversion is generally \emph{not}
+Euclidean-convex, and the ``outward'' reference (the vertex centroid) is itself
+recomputed from the distorted geometry each iteration, so a per-face signed test
+is the robust way to guarantee every face's normal points away from the cell's
+centroid. Because the corrected windings flow back into
+\texttt{computeInstanceData} (which rebuilds the face normals/centroids the next
+click reads via \texttt{raycastFace}\,$\to$\,\texttt{faceWorldData}), correct
+outward normals are what makes the recursion chain reliably: each
+$\vc a=\operatorname{circumcenter}+\mathrm{offset}\cdot\hat{\vc n}$ is placed on
+the true outside of the clicked face. (The orientation reversal is the same
+reason the inversion counts as a \emph{reflection}---an orientation-reversing
+hyperbolic isometry, consistent with \S5.)
+\fussy
+
+\section{Both tabs share the engine}
+
+The ``hyperbolic'' tab (\texttt{DODEC\_SPEC}) and the ``M\"obius'' tab
+(\texttt{CUBE\_SPEC}) are the same \texttt{DodecScene} with a different
+polyhedron \texttt{spec}, so \S1--\S4 apply verbatim to the cube grid (whose
+regular honeycomb is $\{4,3,4\}$, dihedral $90^{\circ}$, reached at a different
+multiplier). The floating blue inversion sphere and its SHIFT+click
+``reflect entire grid through a face'' are wired in
+\texttt{src/controls/MobiusInversion.ts} (\texttt{:565} calls
+\texttt{invertGridFromFace}); the hyperbolic tab's quick SHIFT+ALT+click uses
+\texttt{instantSpawn}.
+
+\section{Verification (numerical, against \texttt{dodec.ts})}
+
+\begin{itemize}
+\item Sphere passes through all 5 face vertices at $k=\varphi$: each
+$\lvert\vc a-\vc v_{i}\rvert-R\le2.2\times10^{-16}$ (machine precision).
+\item Dihedral regularity: max deviation across all 30 edges $\sim3\times10^{-14}$.
+\item $k\to\infty$ dihedral $\to116.5651^{\circ}$ (Euclidean dodec)---confirms the measure.
+\item Minimum dihedral $=60.0000000^{\circ}$ at $k=1.25840858$ (ideal $\{5,3,6\}$).
+\item Orthogonality $B^{2}>0$ for all $k\ge1$ (every choice gives a valid
+first-step hyperbolic reflection).
+\item Golden identities: $r_{\mathrm{in}}/\rho=\varphi^{2}/2=1.30901699$,
+midradius $=\varphi$, circumradius $=\sqrt3$, edge $=2/\varphi$.
+\end{itemize}
+
+\section*{One-line answer}
+
+For a clicked face with circumradius $\rho$ and outward normal $\hat{\vc n}$,
+the inversion \textbf{center} is the face's 3-D circumcenter lifted by
+$\sqrt{R^{2}-\rho^{2}}\,\hat{\vc n}$ and the inversion \textbf{radius} is
+$R=\varphi\rho$ ($\varphi=(1+\sqrt5)/2$); the sphere passes through all five
+face vertices, so the inverted dodecahedron is glued face-to-face to the
+source. The first reflection is a hyperbolic isometry (the sphere is
+orthogonal to a ball $B=\sqrt{\lvert\vc a\rvert^{2}-R^{2}}$); $\varphi$ gives a
+first-cell dihedral of $\approx66.0^{\circ}$, and the exactly regular
+honeycombs $\{5,3,4\}/\{5,3,5\}/\{5,3,6\}$ require $R/\rho\approx
+3.35/1.90/1.26$ respectively.
+
+\end{document}

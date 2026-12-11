@@ -1,0 +1,26 @@
+{
+  "name": "hyperdodecahedron",
+  "version": "1.0.0",
+  "description": "Modern three.js rendering of the 120-cell (hyperdodecahedron), with a toddler mode and a link to the legacy C++ original.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "extract": "node scripts/extract-assets.mjs",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "dependencies": {
+    "katex": "^0.16.47",
+    "marked": "^18.0.4",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.8",
+    "@types/three": "^0.171.0",
+    "terser": "^5.47.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
