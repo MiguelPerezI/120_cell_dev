@@ -19,8 +19,8 @@ export function mountHyperConsole(scene: DodecScene, host: HTMLElement): HTMLEle
 
   panel.innerHTML = `
     <header class="hc-header">
-      <span class="ctl-corner ctl-corner-tl">┌</span>
-      <span class="ctl-corner ctl-corner-tr">┐</span>
+      <span aria-hidden="true" class="ctl-corner ctl-corner-tl">┌</span>
+      <span aria-hidden="true" class="ctl-corner ctl-corner-tr">┐</span>
       <button class="hc-minimize" type="button" title="Minimize console">—</button>
       <button class="hc-doc-btn" type="button" title="HyperScript Documentation">?</button>
       <span class="hc-header-label">HYPERBOLIC CONSOLE</span>
@@ -42,8 +42,8 @@ export function mountHyperConsole(scene: DodecScene, host: HTMLElement): HTMLEle
       </div>
       <div class="hc-output" aria-live="polite"></div>
     </div>
-    <span class="ctl-corner ctl-corner-bl">└</span>
-    <span class="ctl-corner ctl-corner-br">┘</span>
+    <span aria-hidden="true" class="ctl-corner ctl-corner-bl">└</span>
+    <span aria-hidden="true" class="ctl-corner ctl-corner-br">┘</span>
   `;
 
   host.appendChild(panel);

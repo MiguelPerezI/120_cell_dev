@@ -21,7 +21,7 @@
   --accent-blue:  #5fa8ff;
   --accent-lime:  #9bff7e;
   --text:         rgba(238, 232, 255, 0.94);
-  --text-muted:   rgba(200, 190, 230, 0.55);
+  --text-muted:   rgba(200, 190, 230, 0.64);
   --border:       rgba(184, 119, 255, 0.35);
   --border-dim:   rgba(184, 119, 255, 0.15);
 
@@ -56,6 +56,9 @@ html, body {
   font-family: var(--f-body);
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
+  /* JetBrains Mono ligatures turn "<-3.08" into an arrow and "//" into a
+   * glyph; this is a maths readout, so every character stays literal. */
+  font-variant-ligatures: none;
 }
 
 /* Animated grid mesh underneath everything. Pinned behind the canvas; the
@@ -178,6 +181,23 @@ h1, h2,
 .cyber-corner-tr,    .splash-corner-tr,    .landing-corner-tr,    .stl-corner-tr,    .ctl-corner-tr    { top: 6px;    right: 8px; }
 .cyber-corner-bl,    .splash-corner-bl,    .landing-corner-bl,    .stl-corner-bl,    .ctl-corner-bl    { bottom: 6px; left: 8px; }
 .cyber-corner-br,    .splash-corner-br,    .landing-corner-br,    .stl-corner-br,    .ctl-corner-br    { bottom: 6px; right: 8px; }
+
+/* HUD panels draw their corners as bright hairline arcs traced over the
+ * frame's own radius, so they never sit on top of the content. */
+.ctl-corner {
+  width: 16px;
+  height: 16px;
+  font-size: 0;
+  color: transparent;
+  text-shadow: none;
+  border: 0 solid rgba(var(--accent-rgb), 0.95);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.8));
+}
+.ctl-corner-tl { top: -1px;    left: -1px;  border-top-width: 1.5px;    border-left-width: 1.5px;  border-top-left-radius: 14px; }
+.ctl-corner-tr { top: -1px;    right: -1px; border-top-width: 1.5px;    border-right-width: 1.5px; border-top-right-radius: 14px; }
+.ctl-corner-bl { bottom: -1px; left: -1px;  border-bottom-width: 1.5px; border-left-width: 1.5px;  border-bottom-left-radius: 14px; }
+.ctl-corner-br { bottom: -1px; right: -1px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 14px; }
 
 /* ---------------------------------------------------------------------------
    Buttons & form controls — global cyber base.
@@ -417,7 +437,11 @@ input[type='range']::-moz-range-thumb {
   flex-direction: column;
   gap: 0;
   max-height: 80vh;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.35) transparent;
   transition: max-height var(--t-med) var(--ease), opacity var(--t-med) var(--ease);
 }
 #controls-panel[data-collapsed='true'] .ctl-body,
@@ -473,6 +497,7 @@ input[type='range']::-moz-range-thumb {
 .readout-zoom {
   font-family: var(--f-body);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   text-align: right;
   color: var(--accent-cyan);
   text-shadow: 0 0 6px rgba(var(--cyan-rgb), 0.45);
@@ -539,10 +564,22 @@ input[type='range']::-moz-range-thumb {
 
 /* Action row */
 #controls-panel .panel-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-#controls-panel .panel-actions button { flex: 1; }
+#controls-panel .panel-actions button {
+  min-width: 0;
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+/* Navigation back out of the module, not a scene action: full-width row
+ * underneath the three scene actions. */
+#controls-panel .panel-actions #modules-btn {
+  grid-column: 1 / -1;
+  order: 1;
+  padding-block: 5px;
+}
 
 /* ---------------------------------------------------------------------------
    Polytope selector card stack — vertical glassmorphism tiles inside the
@@ -742,14 +779,15 @@ input[type='range']::-moz-range-thumb {
   right: 20px;
   width: 340px;
   max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 40px);
+  /* Stops short of the bottom-right LEGACY button instead of covering it. */
+  max-height: calc(100vh - 92px);
   display: flex;
   flex-direction: column;
   padding: 0;
   gap: 0;
   z-index: 11;
 }
-#right-inspector .ctl-body { max-height: calc(100vh - 100px); }
+#right-inspector .ctl-body { max-height: calc(100vh - 150px); }
 
 /* Title card with Schlegel thumbnail */
 #right-inspector .ri-titlecard {
@@ -861,8 +899,8 @@ input[type='range']::-moz-range-thumb {
   flex: 0 0 auto;
 }
 #right-inspector .ri-edge {
-  font-size: 0.62rem;
-  color: var(--text-muted);
+  font-size: 0.68rem;
+  color: rgba(var(--accent-rgb), 0.95);
   padding: 0 2px;
   border-top: 1px solid var(--border);
   min-width: 14px;
@@ -4857,7 +4895,10 @@ body.cinema #drag-radius-overlay { opacity: 0 !important; visibility: hidden; }
     left: 20px;
     max-height: 50vh;
   }
-  #toddler-btn { padding: 10px 20px; font-size: 0.72rem; bottom: 18px; }
+  /* Left-aligned so it shares the bottom row with LEGACY instead of
+   * sliding underneath it. */
+  #toddler-btn { padding: 10px 20px; font-size: 0.72rem; bottom: 18px; left: 20px; transform: none; }
+  #legacy-btn { bottom: 18px; }
   #toddler-exit { width: 44px; height: 44px; font-size: 1.4rem; top: 12px; right: 12px; }
   #splash .splash-card { padding: 24px 20px 20px; }
 }

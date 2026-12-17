@@ -42,8 +42,8 @@ export function mountControlsOverlay(
 
   panel.innerHTML = `
     <header class="ctl-head">
-      <span class="ctl-corner ctl-corner-tl">┌</span>
-      <span class="ctl-corner ctl-corner-tr">┐</span>
+      <span aria-hidden="true" class="ctl-corner ctl-corner-tl">┌</span>
+      <span aria-hidden="true" class="ctl-corner ctl-corner-tr">┐</span>
       <button class="ctl-toggle" type="button" aria-expanded="true">
         <span class="ctl-toggle-dot"></span>
         <span class="ctl-toggle-label">// CONTROL ▮ <span data-active-glyph>120/CELL</span></span>
@@ -105,8 +105,8 @@ export function mountControlsOverlay(
         </div>
       </section>
     </div>
-    <span class="ctl-corner ctl-corner-bl">└</span>
-    <span class="ctl-corner ctl-corner-br">┘</span>
+    <span aria-hidden="true" class="ctl-corner ctl-corner-bl">└</span>
+    <span aria-hidden="true" class="ctl-corner ctl-corner-br">┘</span>
   `;
 
   // ---- Polytope card stack ----

@@ -23,6 +23,7 @@ import {
   createCellMaterial,
   createCylinderMaterial,
   createEdgeMaterial,
+  createStudioEnvironment,
   type BackgroundUniforms,
 } from './materials';
 import { VISUALS, hexToColor3, hexToVec3 } from '../config/visuals';
@@ -864,6 +865,7 @@ export class DodecScene {
 
     // Scene + lighting.
     const scene = new THREE.Scene();
+    scene.environment = createStudioEnvironment(renderer);
     this.scene = scene;
 
     const L = VISUALS.lights;

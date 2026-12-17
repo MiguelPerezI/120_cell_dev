@@ -39,13 +39,37 @@ export const VISUALS = {
   lights: {
     hemiSky:       '#b6c8ff',
     hemiGround:    '#190d2a',
-    hemiIntensity: 0.55,
-    keyColor:      '#ffffff',
-    keyIntensity:  1.20,
+    hemiIntensity: 0.30,
+    keyColor:      '#fff6ee',
+    keyIntensity:  0.85,
     keyPos:        [2.5, 3.5, 2.0] as const,
     fillColor:     '#a78bff',
     fillIntensity: 0.35,
     fillPos:       [-3.0, -1.0, -2.0] as const,
+  },
+
+  // Studio reflected by the metallic cells (see createStudioEnvironment).
+  // Softbox intensities are HDR multipliers; positions are on a radius-10 dome.
+  environment: {
+    intensity: 0.8,
+    floor:     '#06030c',
+    horizon:   '#241640',
+    zenith:    '#4a3b78',
+    softboxes: [
+      { color: '#fff3ea', intensity: 3.6, pos: [6, 7, 6]   as const, size: [6, 4] as const },
+      { color: '#5fc8ff', intensity: 2.0, pos: [-8, 2, -5] as const, size: [3, 8] as const },
+      { color: '#b877ff', intensity: 1.6, pos: [-7, -1, 6] as const, size: [4, 6] as const },
+      { color: '#ff5de8', intensity: 1.1, pos: [3, -8, 3]  as const, size: [7, 2] as const },
+    ],
+  },
+
+  // Depth cue: the far side of the polytope sinks toward this colour. The
+  // band is re-centred on the orbit target every frame (updateDepthFog).
+  fog: {
+    color:      '#140b26',
+    radius:     6,
+    nearFactor: 0.25,
+    farFactor:  2.6,
   },
 
   renderer: {
@@ -66,10 +90,10 @@ export const VISUALS = {
     weather117:  '#5fc8ff',
     gCell119:    '#b878ff',
     deep118:     '#4d8cff',
-    edge:        '#b877ff',
-    edgeOpacity: 0.95,
-    metalness:   0.85,
-    roughness:   0.38,
+    edge:        '#c7a2ff',
+    edgeOpacity: 0.7,
+    metalness:   0.62,
+    roughness:   0.44,
     cylinderColor:        '#b877ff',
     cylinderMetalness:    0.75,
     cylinderRoughness:    0.25,

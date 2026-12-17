@@ -13,7 +13,10 @@ import { buildTopology } from './topology';
 import {
   createBackgroundMaterial,
   createCellMaterial,
+  createDepthFog,
   createEdgeMaterial,
+  createStudioEnvironment,
+  updateDepthFog,
   type BackgroundUniforms,
 } from './materials';
 import { VISUALS, hexToColor3 } from '../config/visuals';
@@ -51,6 +54,7 @@ export class Scene120Cell {
   readonly handles: SceneHandles;
 
   private readonly composer: EffectComposer;
+  private readonly fog: THREE.Fog;
   private geometry!: PolytopeGeometry;
   private readonly cellMat: THREE.MeshStandardMaterial;
   private readonly edgeMat: THREE.LineBasicMaterial;
@@ -114,6 +118,9 @@ export class Scene120Cell {
 
     // --- Scene + lighting ---
     const scene = new THREE.Scene();
+    scene.environment = createStudioEnvironment(renderer);
+    scene.fog = createDepthFog();
+    this.fog = scene.fog;
 
     const L = VISUALS.lights;
     scene.add(new THREE.HemisphereLight(
@@ -588,6 +595,7 @@ export class Scene120Cell {
     // the raycaster only fires when hoverDirty (mouse moved); centroid
     // re-projection is one perspective divide.
     this.refreshHover();
+    updateDepthFog(this.fog, this.handles.camera, this.handles.orbit.target);
     this.composer.render();
   }
 
