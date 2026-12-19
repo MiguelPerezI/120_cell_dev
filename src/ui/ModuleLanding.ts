@@ -9,7 +9,14 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { SCHLEGEL_120_SVG } from './PolytopeThumbs';
 import { mountHeroPolytope } from './HeroPolytope';
-import { CATEGORY_NAMES, OTHER_WORK, THREAD, type Paper } from '../data/papers';
+import {
+  CATEGORY_NAMES,
+  OPEN_PROJECT,
+  OTHER_WORK,
+  THREAD,
+  type Paper,
+  type Project,
+} from '../data/papers';
 
 type ModuleId = 'polytopes' | 'hyperbolic' | 'mobius';
 
@@ -152,6 +159,9 @@ function paperHtml(p: Paper): string {
   const explainer = p.explainer
     ? `<li><a href="${escapeHtml(p.explainer)}">Watch the explainer</a></li>`
     : '';
+  const related = p.related
+    ? `<li><a href="${escapeHtml(p.related.href)}">${escapeHtml(p.related.label)}</a></li>`
+    : '';
   return `
     <article class="lp-paper">
       <div class="lp-paper-main">
@@ -165,7 +175,32 @@ function paperHtml(p: Paper): string {
         <li class="lp-paper-id">arXiv:${p.arxiv}</li>
         <li>${escapeHtml(CATEGORY_NAMES[p.category] ?? p.category)}</li>
         <li>${authors}</li>
-        <li><a href="https://arxiv.org/pdf/${p.arxiv}" rel="noopener">Read the PDF</a></li>${explainer}
+        <li><a href="https://arxiv.org/pdf/${p.arxiv}" rel="noopener">Read the PDF</a></li>${explainer}${related}
+      </ul>
+    </article>
+  `;
+}
+
+/** Same layout as a paper: the kind of project stands where the arXiv id would. */
+function projectHtml(p: Project): string {
+  const subtitle = p.subtitle
+    ? `<span class="lp-paper-subtitle">${typeset(p.subtitle)}</span>`
+    : '';
+  const items = [
+    ...p.facts.map((f) => `<li>${escapeHtml(f)}</li>`),
+    ...p.links.map((l) => `<li><a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a></li>`),
+  ].join('');
+  return `
+    <article class="lp-paper">
+      <div class="lp-paper-main">
+        <p class="lp-paper-date">${escapeHtml(p.edition)}</p>
+        <h4 class="lp-paper-title">
+          <a href="${escapeHtml(p.href)}">${typeset(p.title)}${subtitle}</a>
+        </h4>
+        <p class="lp-paper-summary">${typeset(p.summary)}</p>
+      </div>
+      <ul class="lp-paper-meta">
+        <li class="lp-paper-id">${escapeHtml(p.kind)}</li>${items}
       </ul>
     </article>
   `;
@@ -231,6 +266,12 @@ export function mountModuleLanding(host: HTMLElement): ModuleLandingHandle {
         <p class="lp-lead">One in probabilistic number theory, one in combinatorial topology, one in fluid dynamics. The Gilbreath paper continues work of Chase, Hunter and Tao and comes with an animated explainer. The topology paper shares its method with the geometry above: search by computer, then certify the answer exactly.</p>
       </div>
       <div class="lp-others">${OTHER_WORK.map(paperHtml).join('')}</div>
+
+      <div class="lp-group-head">
+        <h3 class="lp-subheading">An open project in topological complexity</h3>
+        <p class="lp-lead">Topological complexity asks how hard it is to plan motion in a space, and the explicit covers paper above is one contribution to it. This project is meant for everyone who works in the area: a shared map of the subject that will keep growing, starting from the papers of Jesús González.</p>
+      </div>
+      <div class="lp-project">${projectHtml(OPEN_PROJECT)}</div>
     </section>
 
     <section id="models" class="lp-models" aria-labelledby="lp-models-title">

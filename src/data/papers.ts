@@ -3,7 +3,8 @@
 //
 // To add a paper: append an entry to THREAD (papers that build on one
 // another, oldest first) or to OTHER_WORK. `carries` on a THREAD entry is the
-// note drawn on the spine between that paper and the next one.
+// note drawn on the spine between that paper and the next one. OPEN_PROJECT is
+// the project shown after the papers; its page lives in public/gonzalez-map/.
 
 export interface Paper {
   /** arXiv identifier, e.g. "2610.38369". */
@@ -21,6 +22,23 @@ export interface Paper {
   carries?: string;
   /** Path of an animated explainer under public/, relative to the site root. */
   explainer?: string;
+  /** A further link shown with the paper, to a page under public/. */
+  related?: { label: string; href: string };
+}
+
+/** An open project: a page under public/ rather than an arXiv paper. */
+export interface Project {
+  title: string;
+  subtitle?: string;
+  /** Shown where a paper shows its arXiv identifier. */
+  kind: string;
+  /** Shown where a paper shows its date. */
+  edition: string;
+  summary: string;
+  /** Path of the project page under public/, relative to the site root. */
+  href: string;
+  facts: string[];
+  links: { label: string; href: string }[];
 }
 
 export const CATEGORY_NAMES: Record<string, string> = {
@@ -101,6 +119,10 @@ export const OTHER_WORK: Paper[] = [
     coauthors: ['Jaziel Flores Rodríguez'],
     summary:
       'Simplicial complexity is the combinatorial counterpart of topological complexity, the number that measures how hard motion planning is on a space. This paper bounds its strict version from both sides. Upper bounds come from explicit covers found with vertex stars, a GPU annealer and SAT. Lower bounds come from rigid subcomplexes that no cover can avoid. On the simplex boundaries that triangulate odd spheres up to dimension 19, the five-vertex Möbius band and the seven-vertex torus, the strict complexity is larger than the topological one.',
+    related: {
+      label: 'Simplicial complexity on the González map',
+      href: 'gonzalez-map/index.html#map/1701.07612',
+    },
   },
   {
     arxiv: '2609.16442',
@@ -112,3 +134,18 @@ export const OTHER_WORK: Paper[] = [
       'A collaboration in fluid dynamics. It compares the Prandtl and Leray-$\\alpha$ boundary layers through their saturation monoids and isolates the algebraic action of the Helmholtz operator. Halting the filter at its minimum scale avoids the paradox of a solution that reaches infinite velocity in finite time, and the method gives the Taylor coefficients of the flow near the wall.',
   },
 ];
+
+export const OPEN_PROJECT: Project = {
+  title: 'A map of Jesús González’s papers',
+  subtitle: 'topological complexity and its neighbours, 2007 to 2026',
+  kind: 'Open project',
+  edition: 'First edition, December 2026',
+  summary:
+    'Jesús González has posted 52 papers on arXiv since 2007; the most cited of them, with Basabe, Rudyak and Tamaki, studies higher topological complexity and its symmetrization. The map draws each paper as a circle, coloured by cluster and sized by citations, with a line wherever one paper continues another or shares its theme. The eight clusters run from higher and symmetric topological complexity and sectional category to projective and lens spaces, robotics and simplicial complexity, configuration spaces, graph braids, polyhedral products and embeddings. In three dimensions height is time, so the map also reads as a history of the subject. This edition shows his papers only. Results of the project that build on them will be added once they are on arXiv.',
+  href: 'gonzalez-map/index.html',
+  facts: ['Algebraic topology', '52 papers in eight clusters'],
+  links: [
+    { label: 'Open the map', href: 'gonzalez-map/index.html' },
+    { label: 'All papers by cluster', href: 'gonzalez-map/index.html#papers' },
+  ],
+};

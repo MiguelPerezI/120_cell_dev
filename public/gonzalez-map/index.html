@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The González Map</title>
+<meta name="description" content="An open project in topological complexity: a map of the arXiv papers of Jesús González, by cluster, lineage and time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+/* Dark by default, in the landing page's palette (#module-landing in src/styles/app.css); the Theme button switches to light. */
+:root {
+  color-scheme: dark;
+  --bg: #090717; --ground: #110d2c; --surface: #151037; --surface-2: #1f1946;
+  --text: #f0e9da; --text-2: #d2cbdf; --muted: #aaa3c2; --line: rgba(227, 191, 110, 0.22);
+  --accent: #e3bf6e; --on-accent: #1a1338;
+  --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+  --c5: #d55181; --c6: #2a9a2a; --c7: #9085e9; --c8: #e66767;
+  --serif: 'STIX Two Text', 'Times New Roman', Times, serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f3f0; --ground: #f4f3f0; --surface: #fcfcfb; --surface-2: #efeee9;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #8a8984; --line: #dddcd6;
+  --accent: #0b0b0b; --on-accent: #fcfcfb;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
+  --c5: #e87ba4; --c6: #008300; --c7: #6250d6; --c8: #e34948;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { background: var(--bg); }
+body { min-height: 100vh; background: radial-gradient(80% 50% at 50% 0%, var(--ground), var(--bg)); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: inherit; text-underline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 16px; }
+header.top { padding: 12px 0 4px; }
+.back { font-size: 13px; color: var(--accent); }
+.titlerow { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.titlerow h1 { font-family: var(--serif); font-size: clamp(26px, 3.2vw, 38px); font-weight: 500; line-height: 1.15; margin: 0; text-wrap: balance; }
+.titlerow .sp { flex: 1; }
+.intro { font-family: var(--serif); font-size: 17px; line-height: 1.55; color: var(--text-2); max-width: 46em; margin: 10px 0 0; }
+.sub { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 14px 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--text-2); font-size: 12px; }
+nav.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav.tabs button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--text-2); border-bottom: 2px solid transparent; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; margin-top: 12px; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+.filters .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.filters .lab { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; background: var(--surface); user-select: none; }
+.chip[aria-pressed="false"] { opacity: 0.4; }
+.chip .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chip.link:hover { border-color: var(--text-2); }
+input[type=search], select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.canvas { position: relative; height: min(72vh, 760px); min-height: 420px; overflow: hidden; }
+.canvas > svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; } /* a drag turns or pans the map; it must not select the labels */
+.canvas > svg.panning { cursor: grabbing; }
+.canvas > svg[hidden] { display: none; }
+#map3dSvg .e3 line.dim { opacity: .07; }
+#v-map[data-mode="2d"] .only3d, #v-map[data-mode="3d"] .only2d { display: none; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"], .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.filters label.small { display: inline-flex; align-items: center; gap: 6px; }
+.filters input[type=range] { width: 90px; accent-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-2); align-items: center; }
+.legend svg { vertical-align: middle; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; max-width: 300px; box-shadow: 0 2px 10px rgba(0,0,0,.25); display: none; z-index: 5; }
+.tip b { display: block; }
+.tip .m { color: var(--text-2); }
+.drawer { padding: 14px; max-height: calc(72vh + 90px); overflow: auto; }
+@media (max-width: 960px) { .drawer { max-height: none; } }
+.drawer h2 { font-size: 16px; margin: 6px 0 4px; line-height: 1.3; }
+.drawer h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+.drawer .meta { color: var(--text-2); font-size: 13px; }
+.empty { color: var(--muted); }
+.view { display: none; }
+.view.on { display: block; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 12px; margin-top: 12px; }
+.panel h2 { font-size: 15px; margin: 0; padding: 12px 14px 0; }
+.panel .desc { color: var(--text-2); font-size: 13px; padding: 2px 14px 0; margin: 0; }
+.pbody { padding: 8px 14px 14px; }
+.prow { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.prow .yr { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; padding-top: 1px; }
+.prow .pt { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-weight: 600; line-height: 1.35; }
+.prow .pt:hover { text-decoration: underline; text-underline-offset: 3px; }
+.small { font-size: 12px; color: var(--text-2); }
+footer.notes { margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; max-width: 80em; }
+footer.notes p { margin: 4px 0; }
+footer.notes a { color: var(--accent); }
+svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.node { cursor: pointer; }
+.pin { fill: var(--text-2); stroke: var(--surface); stroke-width: 1.5; pointer-events: none; }
+#mapSvg text, #map3dSvg text { pointer-events: none; } /* labels must not block drags and clicks on the nodes under them */
+.dim { opacity: 0.12; }
+#timeSvg .tl { opacity: .35; }
+#timeSvg .tl.on { opacity: 1; }
+#timeSvg .tl.dim { opacity: .12; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../index.html">← Back to the papers</a>
+    <div class="titlerow">
+      <h1>A map of Jesús González’s papers</h1>
+      <span class="sp"></span>
+      <button class="btn" id="themeBtn" title="Switch between dark and light">Theme</button>
+    </div>
+    <p class="intro">An open project by Miguel Esteban Perez Ibarra to extend what the topological complexity community knows. It maps the arXiv papers of Jesús González in eight clusters, with lines where one paper continues another or shares its theme. This edition shows his papers only. Results of the project that build on them will be added once they are on arXiv.</p>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="stats" id="stats"></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+
+  <section class="view" id="v-map" data-mode="3d">
+    <div class="layout">
+      <div class="panel">
+        <div class="filters" id="mapFilters"></div>
+        <div class="canvas" id="mapCanvas"><svg id="mapSvg" aria-label="Map of the papers" hidden></svg><svg id="map3dSvg" tabindex="0" aria-label="Map of the papers in three dimensions: height is time"></svg><div class="tip" id="mapTip"></div></div>
+        <div class="legend" id="mapLegend"></div>
+      </div>
+      <aside class="panel drawer" id="drawerMap"></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-time">
+    <div class="layout">
+      <div class="panel">
+        <div class="filters"><span class="small">Papers by year and cluster. Lines join papers in the same line of work or with a shared theme; point at a paper to bring out its own.</span></div>
+        <div class="canvas" id="timeCanvas" style="height:auto; min-height:0; overflow-x:auto"><svg id="timeSvg" style="cursor:default; min-width:900px" aria-label="Timeline"></svg><div class="tip" id="timeTip"></div></div>
+        <div class="legend" id="timeLegend"></div>
+      </div>
+      <aside class="panel drawer" id="drawerTime"></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-papers">
+    <div class="grid2" id="clusterList"></div>
+  </section>
+
+  <footer class="notes">
+    <p>Papers from the arXiv API (author query <code>au:Gonzalez_Jesus</code>), re-queried on 17 December 2026. Citation counts from OpenAlex, snapshot of 3 December 2026. The clusters, the one-line descriptions and the lines between papers were drawn by hand from reading the papers; the lines are not a citation graph.</p>
+    <p>Something missing or wrong? <a href="https://github.com/MiguelPerezI/120_cell_dev/issues" rel="noopener">Open an issue</a>.</p>
+  </footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+"use strict";
+const D = window.MAP_DATA;
+const LS_THEME = "gzmap.theme", LS_TAB = "gzmap.tab", LS_POS = "gzmap.positions", LS_MODE = "gzmap.mapMode";
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SVGNS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+// ---------- theme ----------
+const theme = lsGet(LS_THEME, null);
+if (theme === "light") document.documentElement.dataset.theme = "light";
+document.getElementById("themeBtn").onclick = () => {
+  const light = document.documentElement.dataset.theme === "light";
+  if (light) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = "light";
+  lsSet(LS_THEME, light ? "dark" : "light");
+};
+
+// ---------- model ----------
+const clusterIdx = Object.fromEntries(D.clusters.map((c, i) => [c.id, i]));
+const ccolor = cid => `var(--c${clusterIdx[cid] + 1})`;
+const P = D.papers.map(p => ({ ...p, label: D.shortLabels[p.id] || p.id }));
+const PM = Object.fromEntries(P.map(p => [p.id, p]));
+const neighbors = pid => D.links.filter(([a, b]) => a === pid || b === pid).map(([a, b, r]) => ({ id: a === pid ? b : a, rel: r }));
+const cites = p => p.c == null ? "citations n/a" : `${p.c} citation${p.c === 1 ? "" : "s"}`;
+const published = p => !/^arXiv/.test(p.v);
+
+// ---------- header / stats ----------
+function renderStats() {
+  const y0 = Math.min(...P.map(p => p.y)), y1 = Math.max(...P.map(p => p.y));
+  const date = new Date(D.updated + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  document.getElementById("sub").textContent = `${P.length} arXiv papers, ${y0}–${y1} · first edition · data updated ${date}`;
+  const tiles = [
+    [P.length, "papers on arXiv"], [P.filter(published).length, "published in journals"], [P.filter(p => !published(p)).length, "preprints"],
+    [D.clusters.length, "clusters"], [P.reduce((s, p) => s + (p.c || 0), 0), "citations (OpenAlex)"], [D.links.length, "lines between papers"]
+  ];
+  document.getElementById("stats").innerHTML = tiles.map(([n, s]) => `<div class="tile"><b>${n}</b><span>${s}</span></div>`).join("");
+}
+
+// ---------- tabs ----------
+const TABS = [["map", "Map"], ["time", "Timeline"], ["papers", "Papers"]];
+const tabsEl = document.getElementById("tabs");
+tabsEl.innerHTML = TABS.map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join("");
+tabsEl.onclick = e => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); };
+function showTab(k) {
+  TABS.forEach(([t]) => {
+    document.getElementById("v-" + t).classList.toggle("on", t === k);
+    tabsEl.querySelector(`[data-tab="${t}"]`).setAttribute("aria-selected", t === k);
+  });
+  lsSet(LS_TAB, k);
+  if (k === "map") fitActive(); else setSpin(false);
+  if (k === "time") renderTimeline();
+}
+
+// ---------- shared glyphs ----------
+function paperGlyph(g, p, r) {
+  const col = ccolor(p.cl);
+  el("circle", { r, fill: `color-mix(in srgb, ${col} 45%, var(--surface))`, stroke: col, "stroke-width": 1.8 }, g);
+}
+// Node size follows the citation count.
+const nodeR = p => 5 + Math.min(14, 1.6 * Math.sqrt(p.c || 0));
+function edgeStyle(rel) {
+  return rel === "lineage" ? { stroke: "var(--muted)", "stroke-width": 1.3, "stroke-opacity": .8 }
+    : { stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "2 3", "stroke-opacity": .65 };
+}
+// Arrowheads point from the earlier paper to the later one. One marker per relation so the head matches its
+// line; they live in their own <svg> because the map and timeline are redrawn from scratch.
+const ARROW_RELS = ["lineage", "theme"];
+(() => {
+  const s = el("svg", { width: 0, height: 0, "aria-hidden": "true", style: "position:absolute" }, document.body), defs = el("defs", {}, s);
+  for (const rel of ARROW_RELS) {
+    const st = edgeStyle(rel), L = 5 + 2 * st["stroke-width"], H = 2.5 + 1.5 * st["stroke-width"];
+    const m = el("marker", { id: "ar-" + rel, viewBox: `0 0 ${L} ${H}`, markerWidth: L, markerHeight: H, refX: L, refY: H / 2, orient: "auto", markerUnits: "userSpaceOnUse" }, defs);
+    el("path", { d: `M0,0 L${L},${H / 2} L0,${H} z`, fill: st.stroke, "fill-opacity": st["stroke-opacity"] }, m);
+  }
+})();
+const arrowed = rel => ({ ...edgeStyle(rel), "marker-end": `url(#ar-${rel})` });
+// arXiv ids as a time: 2207.07046 → 2022-07 #07046, math/0701327 → 2007-01 #327
+function paperTime(id) {
+  let m = /^(\d{2})(\d{2})\.(\d+)/.exec(id);
+  if (m) return ((2000 + +m[1]) * 100 + +m[2]) * 1e5 + +m[3];
+  m = /\/(\d{2})(\d{2})(\d{3})/.exec(id);
+  if (m) return ((+m[1] > 90 ? 1900 : 2000) + +m[1]) * 1e7 + +m[2] * 1e5 + +m[3];
+  return (PM[id]?.y || 0) * 1e7;
+}
+function legendHTML(map) {
+  const dot = (() => { const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("width", 22); s.setAttribute("height", 22); s.setAttribute("viewBox", "-11 -11 22 22"); paperGlyph(el("g", {}, s), { cl: "C1" }, 6); return s.outerHTML.replace(/var\(--c1\)/g, "var(--muted)"); })();
+  const line = rel => { const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("width", 30); s.setAttribute("height", 10); el("line", { x1: 1, y1: 5, x2: 29, y2: 5, ...arrowed(rel) }, s); return s.outerHTML; };
+  let h = `<span>${dot} a paper, coloured by cluster</span><span>${line("lineage")} same line of work</span><span>${line("theme")} shared theme</span><span>arrows point from earlier to later</span><span>circle size ∝ √citations</span>`;
+  if (map) h += `<span class="only3d">height = time, by arXiv month</span><span class="only3d">drag to turn · shift-drag to pan · wheel to zoom</span><span class="only2d">drag a paper to move it · double-click to let it go</span>`;
+  return h;
+}
+
+// ---------- drawer ----------
+let selected = null;
+function paperChip(id) {
+  const p = PM[id]; if (!p) return esc(id);
+  return `<span class="chip link" data-sel="${esc(id)}" title="${esc(p.t)}"><span class="sw" style="background:${ccolor(p.cl)}"></span>${esc(p.label)}</span>`;
+}
+const clusterChip = cid => `<span class="chip" style="cursor:default" title="${esc(D.clusters[clusterIdx[cid]].name)}"><span class="sw" style="background:${ccolor(cid)}"></span>${esc(D.clusters[clusterIdx[cid]].short)}</span>`;
+function renderDrawers() {
+  const html = drawerHTML();
+  for (const id of ["drawerMap", "drawerTime"]) {
+    const d = document.getElementById(id); d.innerHTML = html;
+    d.querySelectorAll("[data-sel]").forEach(c => c.onclick = () => select(c.dataset.sel));
+  }
+}
+function drawerHTML() {
+  const s = selected && PM[selected];
+  if (!s) return `<p class="empty">Click a paper to see what it does and which papers it is linked to.</p><h3>Clusters</h3>` +
+    D.clusters.map(c => `<div style="margin:4px 0">${clusterChip(c.id)} ${esc(c.name)} <span class="small">(${P.filter(p => p.cl === c.id).length})</span></div>`).join("");
+  const nb = neighbors(s.id), t = paperTime(s.id);
+  const group = (title, ns) => ns.length ? `<h3>${title}</h3>${ns.map(n => paperChip(n.id)).join(" ")}` : "";
+  const lin = nb.filter(n => n.rel === "lineage");
+  return `${clusterChip(s.cl)} ${(s.x || []).map(clusterChip).join(" ")}
+    <h2>${esc(s.t)}</h2>
+    <div class="meta">${esc(s.a)} · ${s.y}<br>${esc(s.v)} · ${cites(s)} · <a href="https://arxiv.org/abs/${esc(s.id)}" target="_blank" rel="noopener">arXiv:${esc(s.id)}</a></div>
+    <h3>What it does</h3><div>${esc(s.role)}</div>
+    ${nb.length ? group("Earlier in its line", lin.filter(n => paperTime(n.id) < t)) + group("Later in its line", lin.filter(n => paperTime(n.id) > t)) + group("Shared theme", nb.filter(n => n.rel === "theme"))
+      : `<h3>Linked papers</h3><div class="empty">None drawn yet.</div>`}`;
+}
+function deselect() { if (selected) { selected = null; renderDrawers(); highlightMap(); highlight3d(); highlightTime(); } }
+function select(id) {
+  selected = id; renderDrawers(); highlightMap(); highlight3d(); highlightTime();
+  if (!document.getElementById("v-map").classList.contains("on") && !document.getElementById("v-time").classList.contains("on")) showTab("map");
+}
+
+// ---------- map: force layout ----------
+const mapSvg = document.getElementById("mapSvg"), mapTip = document.getElementById("mapTip");
+const filt = { clusters: new Set(D.clusters.map(c => c.id)), corpus: true, stems: true, labels: "key", q: "" };
+let labelPts = [];
+let nodes = [], edges = [], view = { x: -500, y: -420, w: 1000, h: 840 }, gEdges, gNodes, gLabels, nodeEls = {};
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+// Positions dragged in the 2D map are kept in this browser. Pinned nodes are the ones the reader dragged;
+// the simulation never moves them.
+const posRec = lsGet(LS_POS, null) || { pinned: [], pos: {} };
+let savedPos = posRec.pos || {}, pinned = new Set(posRec.pinned || []);
+function persistPositions() {
+  const pos = {}; for (const n of nodes) pos[n.id] = [Math.round(n.x * 10) / 10, Math.round(n.y * 10) / 10];
+  lsSet(LS_POS, { saved: new Date().toISOString(), pinned: [...pinned].filter(id => pos[id]), pos });
+}
+function layout() {
+  const rand = rng(7);
+  const old = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const R = 420, K = D.clusters.length;
+  const anchor = cid => { const a = -Math.PI / 2 + 2 * Math.PI * clusterIdx[cid] / K; return [R * Math.cos(a), R * Math.sin(a)]; };
+  const placed = new Set();
+  nodes = P.map(d => {
+    const o = old[d.id] || (savedPos[d.id] && { x: savedPos[d.id][0], y: savedPos[d.id][1] });
+    let x, y;
+    if (o) { x = o.x; y = o.y; placed.add(d.id); }
+    else { const [ax, ay] = anchor(d.cl); x = ax + (rand() - .5) * 80; y = ay + (rand() - .5) * 80; }
+    return { id: d.id, d, x, y, vx: 0, vy: 0, r: nodeR(d), anchor: anchor(d.cl) };
+  });
+  const NM = Object.fromEntries(nodes.map(n => [n.id, n]));
+  edges = D.links.map(([a, b, rel]) => ({ s: NM[a], t: NM[b], rel })).filter(e => e.s && e.t);
+  // only nodes without a position move; the rest stay where they were (or where they were saved)
+  const fresh = nodes.length - placed.size;
+  if (fresh) simulate(fresh > nodes.length / 2 ? 420 : 120, new Set(nodes.filter(n => placed.has(n.id))));
+}
+function simulate(ticks, fixed = new Set()) {
+  for (let k = 0; k < ticks; k++) {
+    const alpha = 0.9 * (1 - k / ticks) + 0.05;
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.max(1, Math.hypot(dx, dy)), min = a.r + b.r + 44;
+      if (d > 400) continue;
+      let f = Math.min(8, 3200 / (d * d)); if (d < min) f += (min - d) * 0.3;
+      dx = dx / d * f * alpha; dy = dy / d * f * alpha; a.vx -= dx; a.vy -= dy; b.vx += dx; b.vy += dy;
+    }
+    for (const e of edges) {
+      const L = e.rel === "lineage" ? 70 : 110, s = e.rel === "lineage" ? .06 : .012;
+      const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1, f = (d - L) / d * s * alpha;
+      e.s.vx += dx * f; e.s.vy += dy * f; e.t.vx -= dx * f; e.t.vy -= dy * f;
+    }
+    for (const n of nodes) {
+      n.vx += (n.anchor[0] - n.x) * .035 * alpha; n.vy += (n.anchor[1] - n.y) * .035 * alpha;
+      if (fixed.has(n) || pinned.has(n.id)) { n.vx = n.vy = 0; continue; }
+      n.vx *= .55; n.vy *= .55;
+      const sp = Math.hypot(n.vx, n.vy); if (sp > 10) { n.vx *= 10 / sp; n.vy *= 10 / sp; }
+      n.x += n.vx; n.y += n.vy;
+    }
+  }
+}
+const visible = n => filt.clusters.has(n.d.cl);
+const showLabel = n => filt.labels === "all" || (filt.labels === "key" && (n.d.c || 0) >= 8);
+function renderMap() {
+  mapSvg.innerHTML = "";
+  const hulls = el("g", {}, mapSvg);
+  gEdges = el("g", {}, mapSvg); gNodes = el("g", {}, mapSvg); gLabels = el("g", {}, mapSvg);
+  // cluster names at the centroid of each cluster's visible nodes, pushed outward
+  labelPts = [];
+  D.clusters.forEach(c => {
+    const ns = nodes.filter(n => n.d.cl === c.id && visible(n)); if (!ns.length) return;
+    const cx = ns.reduce((s, n) => s + n.x, 0) / ns.length, cy = ns.reduce((s, n) => s + n.y, 0) / ns.length;
+    const a = -Math.PI / 2 + 2 * Math.PI * clusterIdx[c.id] / D.clusters.length, ux = Math.cos(a), uy = Math.sin(a);
+    const far = Math.max(...ns.map(n => (n.x - cx) * ux + (n.y - cy) * uy + n.r)) + 58;
+    const t = el("text", { x: cx + Math.cos(a) * far, y: cy + Math.sin(a) * far, "text-anchor": "middle", style: "font-size:calc(var(--k,1)*14px)", "font-weight": 600, fill: "var(--text-2)" }, hulls);
+    const dot = el("tspan", { fill: ccolor(c.id) }, t); dot.textContent = "● ";
+    el("tspan", {}, t).textContent = c.short;
+    labelPts.push([cx + Math.cos(a) * far, cy + Math.sin(a) * far, c.short.length * 4.6 + 12]);
+  });
+  for (const e of edges) {
+    if (!visible(e.s) || !visible(e.t) || !filt.corpus) continue;
+    e.el = el("line", arrowed(e.rel), gEdges); placeEdge(e);
+  }
+  nodeEls = {};
+  for (const n of nodes) {
+    if (!visible(n)) continue;
+    const g = el("g", { class: "node", transform: `translate(${n.x},${n.y})`, tabindex: 0, role: "button", "aria-label": n.d.t }, gNodes);
+    el("circle", { r: n.r + 6, fill: "transparent" }, g); // hit target
+    paperGlyph(g, n.d, n.r);
+    if (pinned.has(n.id)) pinMark(g, n);
+    label2d(nodeEls[n.id] = { g, lab: null, n, full: showLabel(n) }, false);
+    wireNode(g, n);
+  }
+  setViewBox(); highlightMap();
+}
+// A node's label: its short name, shown for key papers and for the focus and its neighbours.
+const LABEL_ATTRS = { "text-anchor": "middle", "paint-order": "stroke", stroke: "var(--surface)", fill: "var(--text-2)" };
+function label2d(o, expand) {
+  const n = o.n;
+  if (!o.full && !expand) { o.lab?.remove(); o.lab = null; return; }
+  if (o.lab) return;
+  o.lab = el("text", { x: n.x, y: n.y + n.r + 13, ...LABEL_ATTRS, style: "font-size:calc(var(--k,1)*11.5px);stroke-width:calc(var(--k,1)*3px)" }, gLabels);
+  o.lab.textContent = n.d.label;
+}
+function wireNode(g, n) {
+  g.addEventListener("pointerenter", ev => { hoverId = n.id; highlightMap(); showTip(mapTip, ev, n.d); });
+  g.addEventListener("pointermove", ev => showTip(mapTip, ev, n.d));
+  g.addEventListener("pointerleave", () => { hoverId = null; highlightMap(); mapTip.style.display = "none"; });
+  g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); } });
+  g.addEventListener("pointerdown", ev => {
+    ev.stopPropagation(); g.setPointerCapture(ev.pointerId);
+    const start = svgPoint(ev), ox = n.x, oy = n.y; let moved = false;
+    const move = e2 => { const p = svgPoint(e2); if (Math.hypot(p.x - start.x, p.y - start.y) > 3) moved = true; n.x = ox + p.x - start.x; n.y = oy + p.y - start.y; positions(); };
+    const up = () => {
+      g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+      if (!moved) { // a second click within 400 ms unpins: the node rejoins the layout
+        const dbl = ev.timeStamp - (n.lastTap || -1e9) < 400; n.lastTap = ev.timeStamp;
+        if (dbl && pinned.delete(n.id)) { g.querySelector(".pin")?.remove(); simulate(40); positions(); persistPositions(); }
+        return select(n.id);
+      }
+      if (!pinned.has(n.id)) { pinned.add(n.id); pinMark(g, n); }
+      simulate(40); positions(); persistPositions();
+    };
+    g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+  });
+}
+function pinMark(g, n) { const k = n.r * .75; el("circle", { class: "pin", cx: k, cy: -k, r: 3 }, g); }
+function positions() {
+  for (const id in nodeEls) { const { g, lab, n } = nodeEls[id]; g.setAttribute("transform", `translate(${n.x},${n.y})`); if (lab) { lab.setAttribute("x", n.x); lab.setAttribute("y", n.y + n.r + 13); } }
+  for (const e of edges) if (e.el) placeEdge(e);
+}
+// Draw earlier → later by arXiv id. The line stops at the later node's rim so its arrowhead is not hidden under the glyph.
+const edgeEnds = e => paperTime(e.s.id) <= paperTime(e.t.id) ? [e.s, e.t] : [e.t, e.s];
+function placeEdge(e) {
+  const [a, b] = edgeEnds(e);
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const k = Math.min(b.r + 2.5, d * .45) / d;
+  e.el.setAttribute("x1", a.x); e.el.setAttribute("y1", a.y); e.el.setAttribute("x2", b.x - dx * k); e.el.setAttribute("y2", b.y - dy * k);
+}
+let hoverId = null;
+const matchSet = () => { const q = filt.q.trim().toLowerCase(); return q ? new Set(nodes.filter(n => [n.id, n.d.t, n.d.a, n.d.v, n.d.label, n.d.role].join(" ").toLowerCase().includes(q)).map(n => n.id)) : null; };
+function highlightMap() {
+  if (!gNodes) return;
+  const focus = hoverId || selected, match = matchSet();
+  let keep = null;
+  if (focus && PM[focus]) { keep = new Set([focus]); for (const e of edges) if (e.el) { if (e.s.id === focus) keep.add(e.t.id); if (e.t.id === focus) keep.add(e.s.id); } }
+  for (const id in nodeEls) {
+    const o = nodeEls[id], on = (!keep || keep.has(id)) && (!match || match.has(id));
+    if (!o.full) label2d(o, !!keep && keep.has(id) && on); // the focus and its neighbours show their names
+    o.g.classList.toggle("dim", !on); if (o.lab) o.lab.classList.toggle("dim", !on);
+    o.g.style.filter = id === selected ? "drop-shadow(0 0 4px var(--text-2))" : "";
+  }
+  for (const e of edges) if (e.el) e.el.classList.toggle("dim", !!(keep && !(e.s.id === focus || e.t.id === focus)) || !!(match && !(match.has(e.s.id) && match.has(e.t.id))));
+}
+function showTip(tip, ev, d) {
+  const box = tip.parentElement.getBoundingClientRect();
+  tip.innerHTML = `<b>${esc(d.t)}</b><span class="m">${esc(d.a)} · ${d.y} · ${cites(d)}</span>`;
+  tip.style.display = "block";
+  let x = ev.clientX - box.left + 14, y = ev.clientY - box.top + 14;
+  if (x + 300 > box.width) x = ev.clientX - box.left - 300; tip.style.left = Math.max(4, x) + "px"; tip.style.top = y + "px";
+}
+function svgPoint(ev) { const pt = mapSvg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(mapSvg.getScreenCTM().inverse()); }
+function setViewBox() {
+  mapSvg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  const box = mapSvg.getBoundingClientRect(); // keep labels a constant size on screen
+  if (box.width) mapSvg.style.setProperty("--k", Math.max(view.w / box.width, view.h / box.height).toFixed(3));
+}
+function fitMap() {
+  const vs = nodes.filter(visible); if (!vs.length) return;
+  const pad = 50, xs = [...vs.map(n => n.x), ...labelPts.flatMap(l => [l[0] - l[2], l[0] + l[2]])], ys = [...vs.map(n => n.y), ...labelPts.flatMap(l => [l[1] - 14, l[1] + 6])];
+  let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  const box = mapSvg.getBoundingClientRect(), ar = (box.width || 1000) / (box.height || 700);
+  let w = x1 - x0, h = y1 - y0; if (w / h < ar) { const nw = h * ar; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y0 -= (nh - h) / 2; h = nh; }
+  view = { x: x0, y: y0, w, h }; setViewBox();
+}
+mapSvg.addEventListener("wheel", ev => {
+  ev.preventDefault(); const p = svgPoint(ev), k = ev.deltaY > 0 ? 1.12 : 1 / 1.12;
+  view = { x: p.x - (p.x - view.x) * k, y: p.y - (p.y - view.y) * k, w: view.w * k, h: view.h * k }; setViewBox();
+}, { passive: false });
+mapSvg.addEventListener("pointerdown", ev => {
+  if (ev.target.closest(".node")) return;
+  mapSvg.classList.add("panning"); mapSvg.setPointerCapture(ev.pointerId);
+  const sx = ev.clientX, sy = ev.clientY, v0 = { ...view }, box = mapSvg.getBoundingClientRect(), sc = Math.max(v0.w / box.width, v0.h / box.height); let moved = false;
+  const move = e2 => { if (Math.abs(e2.clientX - sx) + Math.abs(e2.clientY - sy) > 3) moved = true; view = { ...v0, x: v0.x - (e2.clientX - sx) * sc, y: v0.y - (e2.clientY - sy) * sc }; setViewBox(); };
+  const up = () => { mapSvg.classList.remove("panning"); mapSvg.removeEventListener("pointermove", move); mapSvg.removeEventListener("pointerup", up); if (!moved) deselect(); };
+  mapSvg.addEventListener("pointermove", move); mapSvg.addEventListener("pointerup", up);
+});
+function renderMapFilters() {
+  const f = document.getElementById("mapFilters");
+  f.innerHTML = `<div class="grp"><span class="seg" role="group" aria-label="View"><button type="button" data-mode="3d" title="Height is time: the oldest papers at the bottom">3D</button><button type="button" data-mode="2d" title="The flat map; drag papers to rearrange them">2D</button></span>
+    <span class="only3d grp"><button class="btn" data-view="tilt" title="The default angle">Tilted</button><button class="btn" data-view="top" title="Look straight down: the 2D map">Top</button><button class="btn" data-view="side" title="Look from the side: a timeline">Side</button><button class="btn" id="spinBtn" aria-pressed="false" title="Turn slowly">Spin</button>
+    <label class="small" title="Stretch or squash the time axis">Height <input type="range" id="zsRange" min="0.5" max="2" step="0.05" value="1"></label></span></div>
+    <div class="grp"><span class="lab">Clusters</span>${D.clusters.map(c => `<span class="chip" role="button" aria-pressed="${filt.clusters.has(c.id)}" data-cl="${c.id}" title="${esc(c.name)}"><span class="sw" style="background:${ccolor(c.id)}"></span>${esc(c.short)}</span>`).join("")}</div>
+    <div class="grp"><span class="chip" role="button" aria-pressed="${filt.corpus}" data-tg="corpus">Lines</span><span class="chip only3d" role="button" aria-pressed="${filt.stems}" data-tg="stems" title="Drop a line from each paper to the ground">Stems</span>
+    <select id="labSel" title="Labels"><option value="key">Key labels</option><option value="all">All labels</option><option value="none">No labels</option></select>
+    <input type="search" id="mapQ" placeholder="Search title, author, id…" value="${esc(filt.q)}" style="width:190px">
+    <button class="btn" id="fitBtn">Fit</button><button class="btn only2d" id="relayBtn" title="Recompute the layout around the papers you have moved">Re-layout</button><button class="btn only2d" id="resetBtn" title="Let go of every moved paper and recompute the layout from scratch. Moved papers are pinned (small dot); double-click a paper to let go of just that one.">Reset layout</button></div>`;
+  f.querySelector("#labSel").value = filt.labels;
+  f.onclick = e => {
+    const b = e.target.closest("button[data-mode], button[data-view]");
+    if (b) return b.dataset.mode ? setMode(b.dataset.mode) : view3d(...VIEWS[b.dataset.view]);
+    const c = e.target.closest(".chip"); if (!c) return;
+    if (c.dataset.cl) { const s = filt.clusters; s.has(c.dataset.cl) ? s.delete(c.dataset.cl) : s.add(c.dataset.cl); }
+    else if (c.dataset.tg) filt[c.dataset.tg] = !filt[c.dataset.tg];
+    else return;
+    c.setAttribute("aria-pressed", c.dataset.cl ? filt.clusters.has(c.dataset.cl) : filt[c.dataset.tg]);
+    renderMap(); render3d();
+  };
+  f.querySelector("#labSel").onchange = e => { filt.labels = e.target.value; renderMap(); render3d(); };
+  f.querySelector("#spinBtn").onclick = () => setSpin(!spin);
+  f.querySelector("#zsRange").oninput = e => { cam.zs = +e.target.value; view3d(cam.yaw, cam.pitch, 0); };
+  f.querySelector("#mapQ").oninput = e => { filt.q = e.target.value; highlightMap(); highlight3d(); };
+  f.querySelector("#mapQ").onkeydown = e => { if (e.key === "Enter") { const m = matchSet(), n = m && nodes.find(n => visible(n) && m.has(n.id)); if (n) select(n.id); } };
+  f.querySelector("#fitBtn").onclick = fitActive;
+  f.querySelector("#relayBtn").onclick = () => {
+    savedPos = Object.fromEntries(nodes.filter(n => pinned.has(n.id)).map(n => [n.id, [n.x, n.y]]));
+    nodes = []; layout(); renderMap(); fitMap(); persistPositions();
+  };
+  f.querySelector("#resetBtn").onclick = () => { pinned.clear(); savedPos = {}; nodes = []; layout(); renderMap(); render3d(); fitMap(); persistPositions(); };
+}
+
+// ---------- map: 3D view ----------
+// The same nodes and the same x, y as the 2D map; height is time. Papers rise by arXiv month from the first year.
+// Drawn in SVG with a hand-rolled projection, so the page needs no library.
+const svg3 = document.getElementById("map3dSvg"), vMap = document.getElementById("v-map");
+const LVL = { year: 27 }; // height per year
+const VIEWS = { tilt: [-.55, .3], top: [0, Math.PI / 2], side: [-.55, .02] }; // yaw, pitch
+const cam = { yaw: VIEWS.tilt[0], pitch: VIEWS.tilt[1], zoom: 1, px: 0, py: 0, zs: 1 };
+const noMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let mapMode = lsGet(LS_MODE, "3d") === "2d" ? "2d" : "3d";
+let S3 = null, els3 = {}, edges3 = [], deco3 = null, order3 = "", hl3 = {}, spin = 0, fly = 0, drag3 = null, seen3d = false;
+function paperYear(p) { // arXiv ids carry the month: 2207.07046 → 2022.54
+  const m = /^(\d{2})(\d{2})\./.exec(p.id) || /\/(\d{2})(\d{2})\d{3}/.exec(p.id);
+  return m ? (+m[1] > 90 ? 1900 : 2000) + +m[1] + (+m[2] - .5) / 12 : p.y + .5;
+}
+const whenLabel = d => (y => `${Math.floor(y)}-${String(Math.floor(y % 1 * 12) + 1).padStart(2, "0")}`)(paperYear(d));
+function levels() {
+  const y0 = Math.min(...P.map(p => p.y)), y1 = Math.max(...P.map(p => p.y)) + 1, z = {}, ticks = [];
+  for (const p of P) z[p.id] = (paperYear(p) - y0) * LVL.year;
+  for (let y = y0; y <= y1; y++) ticks.push({ z: (y - y0) * LVL.year, label: y === y0 || y % 5 === 0 ? String(y) : "", ring: y > y0 && y % 5 === 0 });
+  return { z, ticks, top: (y1 - y0) * LVL.year };
+}
+function scene3d() {
+  const m = nodes.length || 1, cx = nodes.reduce((s, n) => s + n.x, 0) / m, cy = nodes.reduce((s, n) => s + n.y, 0) / m;
+  return { ...levels(), cx, cy, R: Math.max(200, ...nodes.map(n => Math.hypot(n.x - cx, n.y - cy) + n.r)) + 40, w: 0, h: 0 };
+}
+function size3d() {
+  const b = svg3.getBoundingClientRect(); if (!S3 || !b.width) return false;
+  S3.w = b.width; S3.h = b.height; svg3.setAttribute("viewBox", `0 0 ${b.width} ${b.height}`); return true;
+}
+// World → screen: [x, y, pixels per unit at that depth, depth]. projR takes coordinates already turned by the yaw.
+function projR(xr, yr, z) {
+  const zc = (z - S3.top / 2) * cam.zs, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const persp = Math.max(0, Math.min(1, sp / .3)) / (7 * Math.max(S3.R, S3.top * cam.zs / 2)); // a far camera: mild perspective. It fades out as the view comes level, so that from the side equal heights line up
+  const depth = yr * cp - zc * sp, k = cam.zoom / (1 + depth * persp);
+  return [S3.w / 2 + cam.px + xr * k, S3.h / 2 + cam.py - (yr * sp + zc * cp) * k, k, depth];
+}
+function proj(x, y, z) { // y is flipped, so that the view from straight above is the 2D map
+  const X = x - S3.cx, Y = S3.cy - y, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+  return projR(X * c - Y * s, X * s + Y * c, z);
+}
+function render3d() {
+  svg3.innerHTML = ""; els3 = {}; edges3 = []; order3 = "";
+  S3 = scene3d(); size3d();
+  const gF = el("g", {}, svg3), gS = el("g", filt.stems ? {} : { display: "none" }, svg3), gE = el("g", { class: "e3" }, svg3), gN = el("g", {}, svg3), gL = el("g", {}, svg3);
+  const ring = (z, attrs) => ({ z, e: el("polygon", { fill: "none", stroke: "var(--line)", "stroke-width": 1, ...attrs }, gF) });
+  deco3 = {
+    gN, gE, cl: [],
+    // the ground and a ring every five years
+    rings: [ring(0, { fill: "var(--surface-2)", "fill-opacity": .6 }), ...S3.ticks.filter(t => t.ring).map(t => ring(t.z))],
+    pole: el("line", { stroke: "var(--muted)", "stroke-width": 1 }, gF),
+    ticks: S3.ticks.map(t => {
+      const e = el("line", { stroke: "var(--muted)", "stroke-width": 1 }, gF);
+      const lab = t.label ? el("text", { "text-anchor": "end", "font-size": 10.5, fill: "var(--muted)" }, gF) : null;
+      if (lab) lab.textContent = t.label;
+      return { ...t, e, lab };
+    }),
+    // the level of the node in focus, with its date
+    cur: { e: el("polygon", { fill: "none", stroke: "var(--text-2)", "stroke-width": 1 }, gF), lab: el("text", { "font-size": 11, "font-weight": 600, ...LABEL_ATTRS, fill: "var(--text)", "text-anchor": "start", "stroke-width": 3 }, gL) }
+  };
+  D.clusters.forEach(c => { // cluster names on the ground, outside the rim, in the direction of the cluster's papers
+    const ns = nodes.filter(n => n.d.cl === c.id && visible(n)); if (!ns.length) return;
+    const mx = ns.reduce((s, n) => s + n.x, 0) / ns.length - S3.cx, my = ns.reduce((s, n) => s + n.y, 0) / ns.length - S3.cy, d = Math.hypot(mx, my) || 1;
+    const t = el("text", { "font-size": 12.5, "font-weight": 600, ...LABEL_ATTRS, "stroke-width": 3 }, gF);
+    el("tspan", { fill: ccolor(c.id) }, t).textContent = "● "; el("tspan", {}, t).textContent = c.short;
+    deco3.cl.push({ t, w: (c.short.length + 2) * 3.6 + 4, x: S3.cx + mx / d * (S3.R + 34), y: S3.cy + my / d * (S3.R + 34) });
+  });
+  for (const e of edges) {
+    if (!visible(e.s) || !visible(e.t) || !filt.corpus) continue;
+    const [a, b] = edgeEnds(e); edges3.push({ a: a.id, b: b.id, el: el("line", arrowed(e.rel), gE) });
+  }
+  for (const n of nodes) {
+    if (!visible(n)) continue;
+    const col = ccolor(n.d.cl);
+    const g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": n.d.t }, gN);
+    el("circle", { r: n.r + 6, fill: "transparent" }, g); // hit target
+    paperGlyph(g, n.d, n.r);
+    els3[n.id] = { g, n, z: S3.z[n.id] || 0, full: showLabel(n), lab: el("text", { ...LABEL_ATTRS, "font-size": 11.5, "stroke-width": 3 }, gL),
+      stem: el("line", { stroke: col, "stroke-width": 1, "stroke-opacity": .3 }, gS), foot: el("circle", { r: 1.8, fill: col, "fill-opacity": .55 }, gS) };
+    els3[n.id].lab.textContent = n.d.label;
+    g.addEventListener("pointerenter", ev => { if (drag3) return; hoverId = n.id; highlight3d(); showTip(mapTip, ev, n.d); });
+    g.addEventListener("pointermove", ev => { if (!drag3) showTip(mapTip, ev, n.d); });
+    g.addEventListener("pointerleave", () => { hoverId = null; highlight3d(); mapTip.style.display = "none"; });
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); } });
+  }
+  highlight3d();
+}
+function draw3d() {
+  if (!deco3 || !S3.w) return;
+  const ids = Object.keys(els3), f1 = v => v.toFixed(1), set = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); };
+  const circle = z => Array.from({ length: 72 }, (_, i) => { const p = projR(S3.R * Math.cos(i * Math.PI / 36), S3.R * Math.sin(i * Math.PI / 36), z); return f1(p[0]) + "," + f1(p[1]); }).join(" ");
+  for (const r of deco3.rings) r.e.setAttribute("points", circle(r.z));
+  // the time axis stands on the rim at the far left; seen from above it is a point, so it is hidden there
+  const axis = Math.cos(cam.pitch) > .2 ? "inline" : "none", a0 = projR(-S3.R, 0, 0), a1 = projR(-S3.R, 0, S3.top);
+  set(deco3.pole, { x1: f1(a0[0]), y1: f1(a0[1]), x2: f1(a1[0]), y2: f1(a1[1]), display: axis });
+  // boxes of the labels drawn so far; a later label that would cover one of them is left out
+  const placed = [], clear = b => !placed.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+  for (const c of deco3.cl) { // from the side the ground is a line and the cluster names would pile up on it
+    const p = proj(c.x, c.y, 0), box = [p[0] - c.w, p[1] - 9, p[0] + c.w, p[1] + 8], show = clear(box);
+    set(c.t, { x: f1(p[0]), y: f1(p[1] + 4), display: show ? "inline" : "none" }); if (show) placed.push(box);
+  }
+  let last = Infinity;
+  for (const t of deco3.ticks) {
+    const p = projR(-S3.R, 0, t.z), box = t.lab && [p[0] - 12 - t.label.length * 5.6, p[1] - 6, p[0], p[1] + 6], show = axis === "inline" && !!t.lab && last - p[1] >= 10 && clear(box);
+    set(t.e, { x1: f1(p[0] - (t.lab ? 5 : 3)), y1: f1(p[1]), x2: f1(p[0]), y2: f1(p[1]), display: axis });
+    if (t.lab) set(t.lab, { x: f1(p[0] - 8), y: f1(p[1] + 3.5), display: show ? "inline" : "none" });
+    if (show) { last = p[1]; placed.push(box); }
+  }
+  // nodes, far to near
+  const pr = {}; let d0 = Infinity, d1 = -Infinity;
+  for (const id of ids) { const o = els3[id], p = pr[id] = proj(o.n.x, o.n.y, o.z); d0 = Math.min(d0, p[3]); d1 = Math.max(d1, p[3]); }
+  const order = ids.slice().sort((a, b) => pr[b][3] - pr[a][3]), key = order.join("|");
+  if (key !== order3) { order3 = key; for (const id of order) if (els3[id].g !== document.activeElement) deco3.gN.appendChild(els3[id].g); }
+  for (const id of ids) {
+    const o = els3[id], [x, y, k, dep] = pr[id], s = Math.max(.7, Math.min(2.4, 1.3 * Math.sqrt(k))), ft = proj(o.n.x, o.n.y, 0);
+    set(o.g, { transform: `translate(${f1(x)},${f1(y)}) scale(${s.toFixed(3)})`, opacity: (.62 + .38 * (d1 - dep) / (d1 - d0 || 1)).toFixed(2) });
+    set(o.stem, { x1: f1(x), y1: f1(y), x2: f1(ft[0]), y2: f1(ft[1]) }); set(o.foot, { cx: f1(ft[0]), cy: f1(ft[1]) });
+    o.x = x; o.y = y; o.rim = (o.n.r + 2.5) * s;
+  }
+  for (const e of edges3) {
+    const a = els3[e.a], b = els3[e.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = Math.min(b.rim, d * .45) / d;
+    set(e.el, { x1: f1(a.x), y1: f1(a.y), x2: f1(b.x - dx * k), y2: f1(b.y - dy * k) });
+  }
+  const fo = axis === "inline" && hl3.focus && els3[hl3.focus];
+  set(deco3.cur.e, { display: fo ? "inline" : "none" }); set(deco3.cur.lab, { display: fo ? "inline" : "none" });
+  if (fo) { const p = projR(S3.R, 0, fo.z); deco3.cur.e.setAttribute("points", circle(fo.z)); set(deco3.cur.lab, { x: f1(p[0] + 8), y: f1(p[1] + 4) }); deco3.cur.lab.textContent = whenLabel(fo.n.d); }
+  // node labels: the focus and its neighbours first, then key papers, then by citations, so the set changes
+  // as the view turns ("All labels" switches the thinning off)
+  const keep = hl3.keep, rank = id => (id === hl3.focus ? 4e3 : keep && keep.has(id) ? 2e3 : 0) + (els3[id].full ? 200 : 0) + (els3[id].n.d.c || 0);
+  for (const id of ids.slice().sort((a, b) => rank(b) - rank(a))) {
+    const o = els3[id], near = !!keep && keep.has(id);
+    let show = o.full || near;
+    if (show) {
+      const w = o.n.d.label.length * 11.5 * .52 / 2 + 3, yb = o.y + o.rim + 11.5 * .95, box = [o.x - w, yb - 11.5, o.x + w, yb + 3];
+      show = near || filt.labels === "all" || clear(box);
+      if (show) { placed.push(box); set(o.lab, { x: f1(o.x), y: f1(yb) }); }
+    }
+    o.lab.setAttribute("display", show ? "inline" : "none");
+  }
+}
+function highlight3d() {
+  if (!deco3) return;
+  const focus = hoverId || selected, match = matchSet();
+  let keep = null;
+  if (focus && els3[focus]) { keep = new Set([focus]); for (const e of edges3) { if (e.a === focus) keep.add(e.b); if (e.b === focus) keep.add(e.a); } }
+  hl3 = { focus: keep && focus, keep };
+  for (const id in els3) {
+    const o = els3[id], on = (!keep || keep.has(id)) && (!match || match.has(id));
+    for (const e of [o.g, o.lab, o.stem, o.foot]) e.classList.toggle("dim", !on);
+    o.g.style.filter = id === selected ? "drop-shadow(0 0 4px var(--text-2))" : "";
+  }
+  for (const e of edges3) e.el.classList.toggle("dim", !!(keep && e.a !== focus && e.b !== focus) || !!(match && !(match.has(e.a) && match.has(e.b))));
+  draw3d();
+}
+// camera
+function fitTarget(yaw, pitch) { // the zoom and pan that frame the whole scene from this angle
+  const was = { ...cam }; Object.assign(cam, { yaw, pitch, zoom: 1, px: 0, py: 0 });
+  const ps = [...Object.values(els3).map(o => proj(o.n.x, o.n.y, o.z)), ...Array.from({ length: 24 }, (_, i) => projR((S3.R + 40) * Math.cos(i * Math.PI / 12), (S3.R + 40) * Math.sin(i * Math.PI / 12), 0))];
+  Object.assign(cam, was);
+  const xs = ps.map(p => p[0] - S3.w / 2), ys = ps.map(p => p[1] - S3.h / 2), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const mx = Math.min(170, S3.w * .22), my = Math.min(70, S3.h * .12), zoom = Math.min((S3.w - mx) / (x1 - x0 || 1), (S3.h - my) / (y1 - y0 || 1)); // margins hold the axis and node labels
+  return { yaw, pitch, zoom, px: mx * .12 - zoom * (x0 + x1) / 2, py: -4 - zoom * (y0 + y1) / 2 };
+}
+function flyTo(to, ms) {
+  cancelAnimationFrame(fly); fly = 0;
+  if (noMotion || !ms) { Object.assign(cam, to); return draw3d(); }
+  const from = { ...cam }, t0 = performance.now();
+  const step = t => { const u = Math.min(1, Math.max(0, (t - t0) / ms)), e = u * u * (3 - 2 * u); for (const k in to) cam[k] = from[k] + (to[k] - from[k]) * e; draw3d(); fly = u < 1 ? requestAnimationFrame(step) : 0; };
+  fly = requestAnimationFrame(step);
+}
+function view3d(yaw, pitch, ms = 450) { // turn to an angle by the shorter way round, and frame the scene
+  if (mapMode === "3d" && size3d()) flyTo(fitTarget(yaw + 2 * Math.PI * Math.round((cam.yaw - yaw) / (2 * Math.PI)), pitch), ms);
+}
+function setSpin(on) {
+  cancelAnimationFrame(spin); spin = 0;
+  if (on && mapMode === "3d") { const step = () => { cam.yaw += .004; draw3d(); spin = requestAnimationFrame(step); }; spin = requestAnimationFrame(step); }
+  document.getElementById("spinBtn")?.setAttribute("aria-pressed", !!spin);
+}
+function setMode(m) {
+  mapMode = m; lsSet(LS_MODE, m); vMap.dataset.mode = m; mapTip.style.display = "none"; setSpin(false);
+  mapSvg.toggleAttribute("hidden", m !== "2d"); svg3.toggleAttribute("hidden", m !== "3d"); // an SVG element has no .hidden property
+  document.querySelectorAll("#mapFilters [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  if (m === "2d") return fitMap();
+  render3d(); if (!size3d()) return;
+  if (seen3d) return draw3d();
+  seen3d = true; Object.assign(cam, fitTarget(...VIEWS.top)); view3d(...VIEWS.tilt, 900); // the first time, start from above (the 2D map) and tilt
+}
+const fitActive = () => mapMode === "2d" ? fitMap() : view3d(cam.yaw, cam.pitch, 0);
+new ResizeObserver(() => { if (mapMode === "3d" && size3d()) draw3d(); }).observe(document.getElementById("mapCanvas"));
+// drag turns the scene (shift or right button: pan), two fingers or the wheel zoom, arrow keys turn
+const ptrs = new Map(), pinchDist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+function zoomAt(mx, my, f) {
+  f = Math.max(.1 / cam.zoom, Math.min(15 / cam.zoom, f));
+  cam.px = mx - S3.w / 2 - (mx - S3.w / 2 - cam.px) * f; cam.py = my - S3.h / 2 - (my - S3.h / 2 - cam.py) * f; cam.zoom *= f;
+}
+svg3.addEventListener("pointerdown", ev => {
+  setSpin(false); cancelAnimationFrame(fly); fly = 0; mapTip.style.display = "none";
+  ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); svg3.setPointerCapture(ev.pointerId); svg3.classList.add("panning");
+  const g = ev.target.closest(".node");
+  drag3 = { x: ev.clientX, y: ev.clientY, cam: { ...cam }, moved: ptrs.size > 1, pan: ev.shiftKey || ev.button > 0, id: g && Object.keys(els3).find(id => els3[id].g === g), pinch: ptrs.size > 1 ? pinchDist() : 0 };
+});
+svg3.addEventListener("pointermove", ev => {
+  if (!drag3 || !ptrs.has(ev.pointerId)) return;
+  ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  if (ptrs.size > 1) {
+    const d = pinchDist(), b = svg3.getBoundingClientRect(), [p, q] = [...ptrs.values()];
+    zoomAt((p[0] + q[0]) / 2 - b.left, (p[1] + q[1]) / 2 - b.top, d / (drag3.pinch || d)); drag3.pinch = d; return draw3d();
+  }
+  const dx = ev.clientX - drag3.x, dy = ev.clientY - drag3.y;
+  if (!drag3.moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
+  drag3.moved = true;
+  if (drag3.pan) { cam.px = drag3.cam.px + dx; cam.py = drag3.cam.py + dy; }
+  else { cam.yaw = drag3.cam.yaw + dx * .008; cam.pitch = Math.max(-.1, Math.min(Math.PI / 2, drag3.cam.pitch + dy * .006)); }
+  draw3d();
+});
+const up3 = ev => {
+  ptrs.delete(ev.pointerId); if (!drag3) return;
+  if (ptrs.size) { const [p] = [...ptrs.values()]; return Object.assign(drag3, { x: p[0], y: p[1], cam: { ...cam } }); } // one finger left after a pinch
+  const d = drag3; drag3 = null; svg3.classList.remove("panning");
+  if (!d.moved) d.id ? select(d.id) : deselect();
+};
+svg3.addEventListener("pointerup", up3); svg3.addEventListener("pointercancel", up3);
+svg3.addEventListener("contextmenu", ev => ev.preventDefault());
+svg3.addEventListener("wheel", ev => {
+  ev.preventDefault(); setSpin(false); const b = svg3.getBoundingClientRect();
+  zoomAt(ev.clientX - b.left, ev.clientY - b.top, ev.deltaY > 0 ? 1 / 1.12 : 1.12); draw3d();
+}, { passive: false });
+svg3.addEventListener("keydown", ev => {
+  const turn = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[ev.key], zoom = { "+": 1.2, "=": 1.2, "-": 1 / 1.2 }[ev.key];
+  if (!turn && !zoom) return;
+  ev.preventDefault(); setSpin(false);
+  if (turn) { cam.yaw += turn[0]; cam.pitch = Math.max(-.1, Math.min(Math.PI / 2, cam.pitch + turn[1])); } else zoomAt(S3.w / 2, S3.h / 2, zoom);
+  draw3d();
+});
+
+// ---------- timeline ----------
+const timeSvg = document.getElementById("timeSvg"), timeTip = document.getElementById("timeTip");
+let timeEls = {}, timeEdges = [];
+function renderTimeline() {
+  const box = document.getElementById("timeCanvas").getBoundingClientRect();
+  const Wd = Math.max(900, box.width || 1000), left = 168, right = 24, top = 16, lane = 66;
+  const H = top + lane * D.clusters.length + 30;
+  timeSvg.setAttribute("viewBox", `0 0 ${Wd} ${H}`); timeSvg.style.height = H + "px"; timeSvg.innerHTML = "";
+  const y0 = 2006.5, y1 = 2027;
+  const X = y => left + (y - y0) / (y1 - y0) * (Wd - left - right);
+  const axis = el("g", {}, timeSvg);
+  for (let y = 2007; y <= 2026; y++) {
+    el("line", { x1: X(y), x2: X(y), y1: top, y2: H - 24, stroke: "var(--line)", "stroke-width": 1 }, axis);
+    if (y % 2 === 1 || Wd > 1200) { const t = el("text", { x: X(y), y: H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, axis); t.textContent = y; }
+  }
+  D.clusters.forEach((c, i) => {
+    const yy = top + lane * i;
+    el("line", { x1: left - 6, x2: Wd - right, y1: yy, y2: yy, stroke: "var(--line)" }, axis);
+    el("circle", { cx: 14, cy: yy + lane / 2, r: 5, fill: ccolor(c.id) }, axis);
+    const t = el("text", { x: 24, y: yy + lane / 2 + 4, "font-size": 12, fill: "var(--text-2)" }, axis); t.textContent = c.short;
+  });
+  // place papers: same lane + year stack horizontally around the year
+  const pos = {}, groups = {}, rad = p => Math.min(9, nodeR(p) * .7);
+  P.forEach(p => { (groups[p.cl + p.y] ||= []).push(p); });
+  Object.values(groups).forEach(g => g.forEach((p, k) => {
+    const n = g.length, off = (k - (n - 1) / 2) * 15, row = n > 3 ? (k % 2 ? 12 : -12) : 0;
+    pos[p.id] = [X(p.y) + (n > 3 ? off * .9 : off), top + lane * clusterIdx[p.cl] + lane / 2 + row];
+  }));
+  const ge = el("g", {}, timeSvg), gn = el("g", {}, timeSvg);
+  timeEdges = [];
+  for (const [s, t, rel] of D.links) {
+    const [a, b] = paperTime(s) <= paperTime(t) ? [s, t] : [t, s];
+    const [ax, ay] = pos[a], [bx, by] = pos[b], d = Math.hypot(bx - ax, by - ay) || 1, k = Math.min(rad(PM[b]) + 2.5, d * .45) / d;
+    const e = el("line", { class: "tl", x1: ax, y1: ay, x2: bx - (bx - ax) * k, y2: by - (by - ay) * k, ...arrowed(rel) }, ge);
+    timeEdges.push({ e, a, b });
+  }
+  timeEls = {};
+  for (const d of P) {
+    const [x, y] = pos[d.id];
+    const g = el("g", { class: "node", transform: `translate(${x},${y})`, tabindex: 0, role: "button", "aria-label": d.t }, gn);
+    el("circle", { r: 13, fill: "transparent" }, g);
+    paperGlyph(g, d, rad(d));
+    g.addEventListener("pointerenter", ev => { timeHover = d.id; highlightTime(); showTip(timeTip, ev, d); });
+    g.addEventListener("pointermove", ev => showTip(timeTip, ev, d));
+    g.addEventListener("pointerleave", () => { timeHover = null; highlightTime(); timeTip.style.display = "none"; });
+    g.addEventListener("click", () => select(d.id));
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter") select(d.id); });
+    timeEls[d.id] = g;
+  }
+  highlightTime();
+}
+let timeHover = null;
+function highlightTime() {
+  const f = timeHover || selected; if (!Object.keys(timeEls).length) return;
+  let keep = null;
+  if (f && PM[f]) { keep = new Set([f]); timeEdges.forEach(t => { if (t.a === f) keep.add(t.b); if (t.b === f) keep.add(t.a); }); }
+  for (const id in timeEls) { timeEls[id].classList.toggle("dim", !!keep && !keep.has(id)); timeEls[id].style.filter = id === selected ? "drop-shadow(0 0 4px var(--text-2))" : ""; }
+  // lines stay faint until a paper is in focus; then its own lines are drawn in full
+  timeEdges.forEach(t => { const mine = !!keep && (t.a === f || t.b === f); t.e.classList.toggle("on", mine); t.e.classList.toggle("dim", !!keep && !mine); });
+}
+
+// ---------- papers by cluster ----------
+function renderList() {
+  const box = document.getElementById("clusterList");
+  box.innerHTML = D.clusters.map(c => {
+    const ps = P.filter(p => p.cl === c.id).sort((a, b) => paperTime(a.id) - paperTime(b.id));
+    return `<div class="panel"><h2><span class="chip" style="border:0;padding:0;cursor:default"><span class="sw" style="background:${ccolor(c.id)}"></span></span> ${esc(c.name)}</h2>
+      <p class="desc">${ps.length} paper${ps.length === 1 ? "" : "s"} · ${ps.reduce((s, p) => s + (p.c || 0), 0)} citations</p>
+      <div class="pbody">${ps.map(p => `<div class="prow"><span class="yr">${p.y}</span><div><button type="button" class="pt" data-sel="${esc(p.id)}" title="Show on the map">${esc(p.t)}</button>
+        <div class="small">${esc(p.a)} · ${esc(p.v)} · ${cites(p)} · <a href="https://arxiv.org/abs/${esc(p.id)}" target="_blank" rel="noopener">arXiv:${esc(p.id)}</a></div>
+        <div class="small" style="margin-top:2px">${esc(p.role)}</div></div></div>`).join("")}</div></div>`;
+  }).join("");
+  box.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => select(b.dataset.sel));
+}
+
+// ---------- boot ----------
+document.getElementById("mapLegend").innerHTML = legendHTML(true);
+document.getElementById("timeLegend").innerHTML = legendHTML(false);
+renderStats(); renderMapFilters(); layout(); renderMap(); render3d(); renderDrawers(); renderList();
+// deep links: #time, #papers, #map/2611.12847; #3d and #2d open the map in that view (#3d/1009.1851)
+const [hashTab, hashSel] = decodeURIComponent(location.hash.slice(1)).split(/\/(.+)/);
+if (hashTab === "3d" || hashTab === "2d") mapMode = hashTab;
+const tabs = TABS.map(([k]) => k), savedTab = lsGet(LS_TAB, "map");
+showTab(tabs.includes(hashTab) ? hashTab : mapMode === hashTab ? "map" : tabs.includes(savedTab) ? savedTab : "map");
+if (hashSel && PM[hashSel]) select(hashSel);
+requestAnimationFrame(() => setMode(mapMode));
+window.addEventListener("resize", () => { if (document.getElementById("v-time").classList.contains("on")) renderTimeline(); });
+})();
+</script>
+</body>
+</html>
