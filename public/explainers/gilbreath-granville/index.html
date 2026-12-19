@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gilbreath in Granville's Model</title>
+<meta name="description" content="An animated explainer of arXiv:2612.17568: Gilbreath's conjecture for a sieved random set (Granville's model), and how it continues the work of Chase, Hunter and Tao." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" />
+<style>
+  /* Same palette as the landing page (#module-landing in src/styles/app.css). */
+  :root {
+    --ground: #110d2c;
+    --ground-deep: #090717;
+    --ink: #f0e9da;
+    --ink-2: #d2cbdf;
+    --ink-soft: #aaa3c2;
+    --gold: #e3bf6e;
+    --gold-soft: #d8c594;
+    --rule: rgba(227, 191, 110, 0.24);
+    --serif: 'STIX Two Text', 'Times New Roman', Times, serif;
+    --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--ground-deep); }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(80% 60% at 50% 0%, var(--ground), var(--ground-deep));
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.6;
+  }
+  a { color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { color: var(--ink); }
+  .wrap { width: min(1180px, 100% - 32px); margin-inline: auto; }
+
+  header { padding: 28px 0 22px; }
+  .back { font-family: var(--mono); font-size: 13px; }
+  h1 { margin-top: 18px; font-size: clamp(26px, 3.4vw, 40px); font-weight: 500; line-height: 1.15; text-wrap: balance; }
+  .byline { margin-top: 8px; color: var(--ink-soft); font-size: 16px; }
+  .byline .id { font-family: var(--mono); font-size: 13px; color: var(--gold); }
+
+  .player { border: 1px solid var(--rule); background: #0b0820; border-radius: 6px; overflow: hidden; }
+  .stage { position: relative; aspect-ratio: 16 / 9; background: var(--ground); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .bigplay {
+    position: absolute; inset: 0; margin: auto; width: 88px; height: 88px; border-radius: 50%;
+    border: 1px solid var(--gold); background: rgba(9, 7, 23, 0.72); color: var(--gold);
+    font-size: 30px; cursor: pointer; display: grid; place-items: center; padding-left: 6px;
+    transition: opacity 0.25s;
+  }
+  .bigplay:hover { background: rgba(227, 191, 110, 0.14); }
+  .player:fullscreen { display: flex; flex-direction: column; justify-content: center; overflow: auto; }
+  .player.playing .bigplay { opacity: 0; pointer-events: none; }
+  .caption {
+    min-height: 5.4em; padding: 14px 20px; border-top: 1px solid var(--rule);
+    color: var(--ink-2); font-size: 17px; line-height: 1.55;
+  }
+  .controls {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    border-top: 1px solid var(--rule); font-family: var(--mono); font-size: 13px; color: var(--ink-soft);
+  }
+  .controls button {
+    font: inherit; color: var(--ink); background: none; border: 1px solid var(--rule);
+    border-radius: 4px; padding: 6px 10px; cursor: pointer; white-space: nowrap;
+  }
+  .controls button:hover, .controls button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  .controls button:focus-visible, .bigplay:focus-visible, .chapters button:focus-visible, .scrub input:focus-visible {
+    outline: 2px solid var(--gold); outline-offset: 2px;
+  }
+  .scrub { position: relative; flex: 1; height: 28px; display: flex; align-items: center; min-width: 80px; }
+  .scrub input { width: 100%; accent-color: var(--gold); position: relative; z-index: 1; }
+  .ticks { position: absolute; inset: 0; pointer-events: none; }
+  .ticks span { position: absolute; top: 4px; width: 1px; height: 6px; background: var(--rule); }
+  .time { min-width: 92px; text-align: center; }
+
+  .chapters { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; padding: 14px 16px 18px; border-top: 1px solid var(--rule); }
+  .chapters button {
+    width: 100%; text-align: left; background: none; border: 0; color: var(--ink-soft); cursor: pointer;
+    font: 15px/1.4 var(--serif); padding: 4px 0; display: flex; gap: 10px;
+  }
+  .chapters button .t { font: 12px/1.9 var(--mono); color: var(--ink-soft); min-width: 3.2em; }
+  .chapters button:hover, .chapters button.on { color: var(--gold); }
+
+  main section { margin-top: 44px; }
+  h2 { font-size: 24px; font-weight: 500; }
+  .prose { max-width: 44em; margin-top: 12px; color: var(--ink-2); }
+  .prose p + p { margin-top: 12px; }
+  .transcript { margin-top: 16px; max-width: 44em; list-style: none; counter-reset: ch; }
+  .transcript li { padding: 12px 0; border-top: 1px solid var(--rule); color: var(--ink-2); }
+  .transcript b { display: block; font-weight: 500; color: var(--ink); }
+  .refs { margin-top: 12px; max-width: 46em; color: var(--ink-2); font-size: 16px; padding-left: 1.3em; }
+  .refs li + li { margin-top: 6px; }
+  footer { margin: 56px 0 40px; padding-top: 18px; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 15px; }
+
+  @media (max-width: 640px) {
+    body { font-size: 17px; }
+    .caption { font-size: 15px; padding: 12px 14px; min-height: 7em; }
+    .controls { flex-wrap: wrap; gap: 8px; }
+    .scrub { order: 5; flex-basis: 100%; }
+    .bigplay { width: 64px; height: 64px; font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="back" href="../../index.html">← Back to the papers</a>
+  <h1>Gilbreath's conjecture for a sieved random set: Granville's model</h1>
+  <p class="byline">Miguel Esteban Perez Ibarra and Jaziel Flores Rodríguez · <span class="id">arXiv:2612.17568</span> · an animated explainer</p>
+</header>
+
+<main class="wrap">
+  <div class="player" id="player">
+    <div class="stage">
+      <canvas id="screen" aria-label="Animated explainer. The caption below the picture says what is shown."></canvas>
+      <button type="button" class="bigplay" id="bigplay" aria-label="Play">▶</button>
+    </div>
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <div class="controls">
+      <button type="button" id="play" aria-label="Play">Play</button>
+      <span class="time" id="time">0:00 / 0:00</span>
+      <div class="scrub">
+        <div class="ticks" id="ticks"></div>
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek" />
+      </div>
+      <button type="button" id="narrate" aria-pressed="false" title="Read the captions aloud with your browser's voice">Narrate</button>
+      <button type="button" id="full" aria-label="Full screen">Full screen</button>
+    </div>
+    <ol class="chapters" id="chapters"></ol>
+  </div>
+
+  <section>
+    <h2>In short</h2>
+    <div class="prose">
+      <p>Gilbreath's conjecture says that if you take repeated absolute differences of the primes, every row after the first begins with 1. Chase, Hunter and Tao proved the analogue for Cramér's random model, where the prime gaps are replaced by independent geometric random variables, and left Granville's refinement of the model aside.</p>
+      <p>This paper treats Granville's model, where integers with a small prime factor are removed before the random selection. There the gaps are dependent and some patterns can never occur. The proof keeps the tower machinery of Chase, Hunter and Tao and adds three things: a weighted tower lemma, an exact law for a gap given everything after it, and a count of twin pairs among sieve survivors. It also proves a sharper, geometric statement: from some point on, the next gaps that keep the diagonal in {0, 1} form a full interval [0, σ<sub>n</sub> + 1], with σ<sub>n</sub> ≥ c·n / log n.</p>
+      <p><a href="https://arxiv.org/abs/2612.17568" rel="noopener">Abstract on arXiv</a> · <a href="https://arxiv.org/pdf/2612.17568" rel="noopener">PDF</a></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Transcript</h2>
+    <ol class="transcript" id="transcript"></ol>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <ol class="refs">
+      <li>M. E. Perez Ibarra and J. Flores Rodríguez, <a href="https://arxiv.org/abs/2612.17568" rel="noopener"><i>Gilbreath's conjecture for a sieved random set: Granville's model</i></a>, arXiv:2612.17568 (2026). Not peer reviewed.</li>
+      <li>Z. Chase, Z. Hunter and T. Tao, <a href="https://arxiv.org/abs/2607.08712" rel="noopener"><i>Gilbreath's conjecture: a Cramér random model and a deterministic analysis</i></a>, arXiv:2607.08712 (2026).</li>
+      <li>A. Granville, <i>Harald Cramér and the distribution of prime numbers</i>, Scand. Actuar. J. 1995, 12–28.</li>
+      <li>W. D. Banks, <a href="https://arxiv.org/abs/2609.37434" rel="noopener"><i>Products of two elements of Granville's random model in residue classes</i></a>, arXiv:2609.37434.</li>
+      <li>L. Muney, <a href="https://arxiv.org/abs/2606.23721" rel="noopener"><i>Holes in valid-extension sets of finite Gilbreath sequences</i></a>, arXiv:2606.23721.</li>
+    </ol>
+    <p class="prose">The prime data in the picture (the first difference arrays, the folding, and the σ<sub>n</sub>/n curve) is computed in your browser when the page loads. The random sets are illustrations from a fixed seed.</p>
+  </section>
+</main>
+
+<footer class="wrap">Miguel Esteban Perez Ibarra · <a href="https://github.com/MiguelPerezI/120_cell_dev" rel="noopener">Source code of this site</a></footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- palette, fonts, helpers ----------
+  const C = {
+    ground: '#110d2c', deep: '#090717', ink: '#f0e9da', ink2: '#d2cbdf', soft: '#aaa3c2',
+    gold: '#e3bf6e', goldSoft: '#d8c594', rule: 'rgba(227,191,110,0.24)',
+    purple: '#b877ff', cyan: '#5fc8ff', red: '#ff7d7d', dim: 'rgba(170,163,194,0.28)',
+  };
+  const SERIF = '"STIX Two Text", "Times New Roman", serif';
+  const MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const W = 1280, H = 720;
+
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+  const seg = (t, a, b) => ease((t - a) / (b - a));
+  const lerp = (a, b, k) => a + (b - a) * k;
+
+  function rng(seed) { // mulberry32
+    return () => {
+      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+
+  function txt(s, x, y, o = {}) {
+    ctx.save();
+    ctx.globalAlpha *= o.a ?? 1;
+    ctx.fillStyle = o.c || C.ink;
+    ctx.font = `${o.it ? 'italic ' : ''}${o.w || 400} ${o.s || 28}px ${o.f || SERIF}`;
+    ctx.textAlign = o.al || 'left';
+    ctx.textBaseline = o.bl || 'alphabetic';
+    ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+  function para(s, x, y, maxW, o = {}) {
+    ctx.save();
+    ctx.font = `${o.it ? 'italic ' : ''}${o.w || 400} ${o.s || 24}px ${o.f || SERIF}`;
+    const words = s.split(' ');
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+    }
+    lines.push(line);
+    ctx.restore();
+    const lh = o.lh || (o.s || 24) * 1.4;
+    lines.forEach((l, i) => txt(l, x, y + i * lh, o));
+    return y + lines.length * lh;
+  }
+  function line(x1, y1, x2, y2, c = C.rule, w = 1, a = 1, dash) {
+    ctx.save();
+    ctx.globalAlpha *= a; ctx.strokeStyle = c; ctx.lineWidth = w;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+  }
+  function rect(x, y, w, h, o = {}) {
+    ctx.save();
+    ctx.globalAlpha *= o.a ?? 1;
+    if (o.fill) { ctx.fillStyle = o.fill; ctx.fillRect(x, y, w, h); }
+    if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
+    ctx.restore();
+  }
+  function circle(x, y, r, o = {}) {
+    ctx.save();
+    ctx.globalAlpha *= o.a ?? 1;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+    if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 1.5; ctx.stroke(); }
+    ctx.restore();
+  }
+  function heading(s, t, sub) {
+    const a = seg(t, 0.1, 0.9);
+    txt(s, 70, 82, { s: 38, w: 500, a });
+    if (sub) txt(sub, 70, 116, { s: 20, it: true, c: C.soft, a });
+    line(70, sub ? 134 : 104, 70 + 140 * a, sub ? 134 : 104, C.gold, 1.5, a);
+  }
+  function card(x, y, w, h, a = 1) {
+    rect(x, y, w, h, { fill: 'rgba(9,7,23,0.65)', stroke: C.rule, a });
+  }
+
+  // ---------- data computed once ----------
+  const PR = (() => {
+    const N = 70000, comp = new Uint8Array(N), out = [];
+    for (let i = 2; i < N; i++) {
+      if (comp[i]) continue;
+      out.push(i);
+      for (let j = i * i; j < N; j += i) comp[j] = 1;
+    }
+    return out;
+  })();
+  // Normalized gaps a_j = (p_{j+3} - p_{j+2})/2 - 1, from the gap 5 -> 7 on.
+  const GAPS = [];
+  for (let j = 0; j + 3 < PR.length; j++) GAPS.push((PR[j + 3] - PR[j + 2]) / 2 - 1);
+
+  function diffArray(xs) {
+    const rows = [xs.slice()];
+    while (rows[rows.length - 1].length > 1) {
+      const r = rows[rows.length - 1];
+      rows.push(r.slice(1).map((v, i) => Math.abs(v - r[i])));
+    }
+    return rows;
+  }
+
+  // Right antidiagonal after the first FOLD_N gaps (w[0] is the newest gap).
+  const FOLD_N = 24;
+  const FOLD_W = diffArray(GAPS.slice(0, FOLD_N)).map((r) => r[r.length - 1]);
+  const FOLD_SIGMA = FOLD_W.reduce((s, x) => s + x, 0);
+  const FOLD_NEXT = GAPS[FOLD_N];
+
+  // sigma_n / n and completeness for n <= SIG_N, by the folding recursion.
+  const SIG_N = 6000;
+  const SIG = (() => {
+    let w = [];
+    const ratio = new Float64Array(SIG_N + 1);
+    let allComplete = true;
+    for (let n = 0; n < SIG_N; n++) {
+      const nw = [GAPS[n]];
+      for (let r = 0; r < w.length; r++) nw.push(Math.abs(nw[r] - w[r]));
+      w = nw;
+      let suf = 0;
+      for (let r = w.length - 1; r >= 0; r--) { if (w[r] > 1 + suf) allComplete = false; suf += w[r]; }
+      ratio[n + 1] = suf / (n + 1);
+    }
+    return { ratio, allComplete };
+  })();
+
+  // ---------- scenes ----------
+  // Each scene: title (chapter list), caption (shown below the picture and
+  // read by Narrate), dur in seconds, draw(t) with t seconds into the scene.
+  const scenes = [];
+
+  // 1. Title
+  scenes.push({
+    title: 'The paper',
+    caption: 'A new paper by Miguel Esteban Perez Ibarra and Jaziel Flores Rodríguez proves the random-model version of Gilbreath\'s conjecture for Granville\'s model of the primes. It picks up exactly where Chase, Hunter and Tao stopped.',
+    dur: 13,
+    draw(t) {
+      // faint difference array in the background
+      const rows = diffArray(PR.slice(0, 16));
+      rows.forEach((r, i) => r.forEach((v, j) => {
+        const x = 640 + (j - (r.length - 1) / 2) * 76, y = 40 + i * 44;
+        txt(String(v), x, y, { f: MONO, s: 18, al: 'center', c: C.purple, a: 0.13 * seg(t, i * 0.25, i * 0.25 + 1) });
+      }));
+      const a = seg(t, 0.4, 1.6);
+      txt('arXiv:2612.17568 · math.PR · 10 December 2026', 640, 250, { f: MONO, s: 18, al: 'center', c: C.gold, a });
+      txt('Gilbreath\'s conjecture for a sieved random set', 640, 330, { s: 52, w: 500, al: 'center', a: seg(t, 0.8, 2) });
+      txt('Granville\'s model', 640, 395, { s: 40, it: true, al: 'center', c: C.goldSoft, a: seg(t, 1.2, 2.4) });
+      line(560, 430, 720, 430, C.gold, 1.5, seg(t, 1.6, 2.6));
+      txt('Miguel Esteban Perez Ibarra  ·  Jaziel Flores Rodríguez', 640, 480, { s: 24, al: 'center', c: C.ink2, a: seg(t, 2, 3) });
+      txt('and how it continues the work of Chase, Hunter and Tao', 640, 560, { s: 22, it: true, al: 'center', c: C.soft, a: seg(t, 3, 4.2) });
+    },
+  });
+
+  // 2. Gilbreath's conjecture
+  const G_PRIMES = PR.slice(0, 10);
+  const G_ROWS = diffArray(G_PRIMES);
+  scenes.push({
+    title: 'Gilbreath\'s conjecture',
+    caption: 'Write the primes in a row. Under each pair of neighbours write their difference, ignoring signs, and repeat. Gilbreath\'s conjecture, noticed earlier by Proth, says that every row after the first begins with 1. It has been checked numerically over an enormous range of primes, and nobody can prove it.',
+    dur: 22,
+    draw(t) {
+      heading('Gilbreath\'s conjecture', t, 'Proth (1878), Gilbreath (1958)');
+      const cw = 84, rh = 44, y0 = 200;
+      G_ROWS.forEach((r, i) => {
+        const start = 1 + i * 1.1;
+        r.forEach((v, j) => {
+          const x = 640 + (j - (r.length - 1) / 2) * cw, y = y0 + i * rh;
+          const a = seg(t, start + j * 0.06, start + j * 0.06 + 0.5);
+          const isLead = i > 0 && j === 0;
+          txt(String(v), x, y, { f: MONO, s: i === 0 ? 26 : 24, w: i === 0 ? 500 : 400, al: 'center', bl: 'middle', c: i === 0 ? C.ink : C.ink2, a });
+          if (isLead) circle(x, y, 18, { stroke: C.gold, lw: 2, a: seg(t, 13 + i * 0.25, 13.6 + i * 0.25) });
+        });
+      });
+      const a = seg(t, 15.5, 16.5);
+      txt('every row after the first starts with 1', 640 - 1 * cw - 40, y0 + 7.6 * rh, { s: 22, it: true, c: C.gold, al: 'right', a });
+      txt('Verified numerically over a huge range. Unproved.', 640, 670, { s: 22, al: 'center', c: C.soft, a: seg(t, 17.5, 18.5) });
+    },
+  });
+
+  // 3. Normalized gaps
+  const N_PR = PR.slice(2, 16); // 5 .. 53
+  const N_GAPS = N_PR.slice(1).map((p, i) => p - N_PR[i]);
+  const N_NORM = N_GAPS.map((g) => g / 2 - 1);
+  const N_ROWS = diffArray(N_NORM);
+  scenes.push({
+    title: 'Gaps, normalized',
+    caption: 'From the prime 5 on, every gap between primes is even. Halve each gap and subtract one: the result is a sequence of small whole numbers starting at zero. In this form the conjecture says that the left edge of the difference array contains only zeros and ones.',
+    dur: 18,
+    draw(t) {
+      heading('The same question about gaps', t);
+      const cw = 68, x0 = 680 - (N_PR.length - 1) * cw / 2;
+      const labels = [['primes', 1], ['gaps', 3], ['÷ 2 − 1', 5.5]];
+      labels.forEach(([l, s], k) => txt(l, 70, 190 + k * 70, { s: 20, it: true, c: C.soft, a: seg(t, s, s + 0.8) }));
+      N_PR.forEach((p, i) => txt(String(p), x0 + i * cw, 190, { f: MONO, s: 22, al: 'center', a: seg(t, 1 + i * 0.05, 1.6 + i * 0.05) }));
+      N_GAPS.forEach((g, i) => txt(String(g), x0 + (i + 0.5) * cw, 260, { f: MONO, s: 22, al: 'center', c: C.ink2, a: seg(t, 3 + i * 0.08, 3.6 + i * 0.08) }));
+      N_NORM.forEach((g, i) => txt(String(g), x0 + (i + 0.5) * cw, 330, { f: MONO, s: 24, w: 500, al: 'center', c: C.gold, a: seg(t, 5.5 + i * 0.08, 6.1 + i * 0.08) }));
+      // small array of the normalized gaps
+      const sw = 38, sh = 22, sy = 380, sx = 680;
+      N_ROWS.forEach((r, i) => r.forEach((v, j) => {
+        const x = sx + (j - (r.length - 1) / 2) * sw, y = sy + i * sh;
+        const a = seg(t, 8 + i * 0.35, 8.6 + i * 0.35);
+        txt(String(v), x, y, { f: MONO, s: 16, al: 'center', bl: 'middle', c: j === 0 ? C.gold : C.soft, w: j === 0 ? 700 : 400, a });
+      }));
+      const a = seg(t, 13, 14);
+      txt('left edge ⊂ {0, 1}', sx - (N_NORM.length - 1) / 2 * sw - 30, sy + 6 * sh, { s: 22, it: true, c: C.gold, al: 'right', a });
+    },
+  });
+
+  // 4. Cramér's model
+  const CR_START = 1000, CR_LEN = 80;
+  const CR_KEPT = (() => {
+    const r = rng(7), out = [];
+    for (let m = CR_START; m < CR_START + CR_LEN; m++) if (r() < 1 / Math.log(m)) out.push(m);
+    return out;
+  })();
+  const CR_PRIMES = PR.filter((p) => p >= CR_START && p < CR_START + CR_LEN);
+  scenes.push({
+    title: 'Cramér\'s random model',
+    caption: 'Why should the conjecture be true? Cramér\'s model treats the primes as random: each integer m is kept with probability one over log m, independently of the others. The normalized gaps are then independent geometric random variables. But the model also keeps even numbers, which real primes never are.',
+    dur: 20,
+    draw(t) {
+      heading('Cramér\'s model (1936)', t, 'keep each integer m with probability 1 / log m, independently');
+      const x0 = 100, dx = 1080 / (CR_LEN - 1);
+      const X = (m) => x0 + (m - CR_START) * dx;
+      const rows = [['the primes', 320, CR_PRIMES, C.ink], ['a Cramér sample', 470, CR_KEPT, C.gold]];
+      rows.forEach(([label, y, set, col], k) => {
+        const a0 = seg(t, 1 + k * 1.5, 2 + k * 1.5);
+        txt(label, 100, y - 50, { s: 20, it: true, c: C.soft, a: a0 });
+        line(x0, y, x0 + 1080 * a0, y, C.rule, 1);
+        for (let m = CR_START; m < CR_START + CR_LEN; m++) line(X(m), y - 4, X(m), y + 4, C.dim, 1, a0);
+        const reveal = CR_START + (CR_LEN + 2) * seg(t, 2 + k * 2.5, 6 + k * 2.5);
+        let prev = null;
+        for (const m of set) {
+          if (m > reveal) break;
+          const even = m % 2 === 0;
+          circle(X(m), y, 6, { fill: even && k === 1 && t > 12 ? C.red : col });
+          if (prev !== null) {
+            ctx.save();
+            ctx.globalAlpha = 0.5 * seg(t, 9 + k, 10 + k);
+            ctx.strokeStyle = col; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(X(prev), y - 10);
+            ctx.quadraticCurveTo((X(prev) + X(m)) / 2, y - 10 - Math.min(40, (m - prev) * 3), X(m), y - 10);
+            ctx.stroke(); ctx.restore();
+          }
+          prev = m;
+        }
+        txt(String(CR_START), x0, y + 32, { f: MONO, s: 14, c: C.soft, a: a0 });
+        txt(String(CR_START + CR_LEN - 1), x0 + 1080, y + 32, { f: MONO, s: 14, c: C.soft, al: 'right', a: a0 });
+      });
+      txt('gaps are independent geometric random variables', 640, 590, { s: 22, al: 'center', c: C.ink2, a: seg(t, 10, 11) });
+      txt('…but the model happily picks even numbers', 640, 640, { s: 22, it: true, al: 'center', c: C.red, a: seg(t, 12, 13) });
+    },
+  });
+
+  // 5. Chase–Hunter–Tao
+  const CHT_P = 0.28;
+  const CHT_A = new Set([1, 3, 6, 8, 10]); // no two consecutive: 2-separated
+  scenes.push({
+    title: 'Chase, Hunter and Tao',
+    caption: 'In July 2026, Zachary Chase, Zach Hunter and Terence Tao proved that in Cramér\'s model the analogue of Gilbreath\'s conjecture holds almost surely. Their key tool is the tower: a late entry of 2 or more on the left edge forces one of finitely many rigid patterns, called towers, above it. Each tower needs many gaps to land in sets with no two consecutive integers, and an independent geometric gap escapes such a set with probability bounded below. A footnote says that Granville\'s refined model, with its correlated gaps, is not studied there.',
+    dur: 34,
+    draw(t) {
+      heading('Chase, Hunter and Tao (July 2026)', t, 'arXiv:2607.08712');
+      // citation and theorem
+      card(70, 156, 1140, 126, seg(t, 0.8, 1.6));
+      txt('Gilbreath\'s conjecture: a Cramér random model and a deterministic analysis', 96, 200, { s: 24, it: true, a: seg(t, 1, 2) });
+      para('Theorem. If the normalized gaps are independent geometric variables of logarithmic size, then almost surely the left edge is ≤ 1 from some row on.', 96, 238, 1090, { s: 20, c: C.ink2, a: seg(t, 2, 3) });
+
+      // tower picture
+      const pa = seg(t, 8, 9);
+      card(70, 300, 540, 330, pa);
+      txt('towers', 96, 336, { s: 22, w: 500, c: C.gold, a: pa });
+      const n = 9, cw = 44, rh = 22, cx = 340, cy = 362;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n - i; j++) {
+          const x = cx + (j - (n - 1 - i) / 2) * cw, y = cy + i * rh;
+          const inTower = j <= 1 && i >= 2;
+          const bad = i === n - 1 && j === 0;
+          const a = pa * (inTower ? seg(t, 11 + i * 0.2, 11.6 + i * 0.2) : 1);
+          circle(x, y, bad ? 10 : 5, { fill: bad ? C.red : inTower ? C.gold : C.dim, a: bad ? seg(t, 9.5, 10.3) : a });
+        }
+      }
+      txt('≥ 2', cx - 70, cy + (n - 1) * rh + 6, { f: MONO, s: 18, c: C.red, al: 'right', a: seg(t, 9.5, 10.3) });
+      para('A late entry ≥ 2 on the left edge forces a rigid pattern above it. There are only finitely many: |𝒯| ≤ 2ᴰ·C(n+D, D)².', 96, 584, 500, { s: 17, c: C.ink2, a: seg(t, 12.5, 13.5), lh: 22 });
+
+      // escape picture
+      const pb = seg(t, 15, 16);
+      card(670, 300, 540, 330, pb);
+      txt('escape', 696, 336, { s: 22, w: 500, c: C.gold, a: pb });
+      const bx = 720, by = 516, bw = 36;
+      for (let k = 0; k <= 12; k++) {
+        const p = CHT_P * Math.pow(1 - CHT_P, k);
+        const hgt = p * 520 * seg(t, 16 + k * 0.08, 16.8 + k * 0.08);
+        const inA = CHT_A.has(k) && t > 19;
+        rect(bx + k * bw, by - hgt, bw - 6, hgt, { fill: inA ? C.red : C.gold, a: pb * (inA ? 0.9 : 0.75) });
+        txt(String(k), bx + k * bw + (bw - 6) / 2, by + 20, { f: MONO, s: 13, c: C.soft, al: 'center', a: pb });
+      }
+      para('For every set A with no two consecutive integers ("2-separated"): P(gap ∈ A) ≤ ρ < 1.', 696, 584, 500, { s: 17, c: C.ink2, a: seg(t, 19.5, 20.5), lh: 22 });
+
+      // the footnote
+      const fa = seg(t, 25, 26.5);
+      rect(0, 640, W, 80, { fill: C.deep, a: fa * 0.9 });
+      txt('Footnote 2: the refined Cramér–Granville model “predicts local correlations between gaps and is not studied” there.', 640, 688, { s: 19, it: true, c: C.goldSoft, al: 'center', a: fa });
+    },
+  });
+
+  // 6. Granville's model
+  const GV_START = 8193, GV_COLS = 15, GV_ROWS = 8;
+  const GV_NUMS = Array.from({ length: GV_COLS * GV_ROWS }, (_, i) => GV_START + i);
+  const GV_SIEVE = [2, 3, 5, 7];
+  const GV_KILLED_BY = GV_NUMS.map((m) => GV_SIEVE.find((p) => m % p === 0) ?? 0);
+  const GV_PICK = (() => {
+    const r = rng(11);
+    const Q = 210, phi = 48;
+    return GV_NUMS.map((m, i) => GV_KILLED_BY[i] === 0 && r() < Q / (phi * Math.log(m)));
+  })();
+  const SIEVE_COL = { 2: C.purple, 3: C.cyan, 5: '#9bff7e', 7: '#ff5de8' };
+  scenes.push({
+    title: 'Granville\'s model',
+    caption: 'Granville fixed that flaw. First throw away every integer with a small prime factor, then keep each survivor at random with a larger probability, so that the density is still right. Here we sieve by 2, 3, 5 and 7 for the picture; in the paper\'s dyadic blocks the sieve uses the primes up to a slowly growing bound A_k, and the model starts at 2 to the 13, the first block where it sieves by 2. The price is that the gaps are no longer independent, and some patterns of gaps can never occur.',
+    dur: 34,
+    draw(t) {
+      heading('Granville\'s model (1995)', t, 'sieve first, then select among the survivors');
+      const cw = 72, ch = 46, x0 = (W - GV_COLS * cw) / 2 + cw / 2, y0 = 182;
+      const phase = (p) => 3 + GV_SIEVE.indexOf(p) * 3;
+      const current = GV_SIEVE.filter((p) => t >= phase(p)).pop();
+      GV_NUMS.forEach((m, i) => {
+        const x = x0 + (i % GV_COLS) * cw, y = y0 + Math.floor(i / GV_COLS) * ch;
+        const kp = GV_KILLED_BY[i];
+        const kill = kp ? seg(t, phase(kp), phase(kp) + 1.2) : 0;
+        const a = seg(t, 0.8 + i * 0.01, 1.6 + i * 0.01);
+        txt(String(m), x, y, { f: MONO, s: 17, al: 'center', bl: 'middle', c: kill > 0.5 ? C.soft : C.ink, a: a * (1 - 0.7 * kill) });
+        if (kp) line(x - 24, y, x - 24 + 48 * kill, y, SIEVE_COL[kp], 2, 0.9);
+        if (GV_PICK[i]) circle(x, y, 22, { stroke: C.gold, lw: 2, a: seg(t, 16 + i * 0.03, 16.6 + i * 0.03) });
+      });
+      if (current && t < 15.5) txt(`sieving by ${current}`, 1210, 82, { f: MONO, s: 20, al: 'right', c: SIEVE_COL[current], a: seg(t, 3, 3.6) * (1 - seg(t, 14.5, 15.5)) });
+      txt('keep each survivor m with probability q(m) = Q / (φ(Q) log m)', 640, 580, { s: 22, al: 'center', c: C.ink2, a: seg(t, 16, 17) });
+      para('Illustration with Q = 2·3·5·7. In the paper, block (2ᵏ, 2ᵏ⁺¹] sieves by the primes up to Aₖ = log 2ᵏ · e^(−√(log log 2ᵏ)), from k₀ ≥ 13.', 100, 626, 1080, { s: 17, it: true, c: C.soft, a: seg(t, 19, 20), lh: 22 });
+      const oa = seg(t, 25, 26);
+      rect(0, 556, W, 164, { fill: C.deep, a: oa });
+      txt('Gaps are now dependent, and some patterns are forbidden:', 640, 618, { s: 23, al: 'center', a: oa });
+      txt('after sieving by 3, the numbers m, m + 2, m + 4 can never all survive.', 640, 660, { s: 22, it: true, al: 'center', c: C.red, a: seg(t, 26.5, 27.5) });
+    },
+  });
+
+  // 7. The theorem
+  scenes.push({
+    title: 'The theorem',
+    caption: 'The main theorem. Take Granville\'s random set in the dyadic form used by Banks, from the block starting at 2 to the 13 onwards. Then, almost surely, the left edge of the difference array of its normalized gaps contains only zeros and ones from some row on. Chase, Hunter and Tao did the independent model; this paper does the sieved one.',
+    dur: 24,
+    draw(t) {
+      heading('The main result', t, 'Theorem 1.2');
+      card(110, 170, 1060, 250, seg(t, 0.8, 1.6));
+      para('Let k₀ ≥ 13 and let 𝒢 be the random set of Granville\'s model, in the dyadic specification of Banks, restricted to (2^k₀, ∞). Then almost surely', 150, 226, 980, { s: 26, a: seg(t, 1.2, 2.4), lh: 38 });
+      txt('the left edge of its difference array lies in {0, 1} for all sufficiently large rows.', 640, 360, { s: 26, it: true, c: C.gold, al: 'center', a: seg(t, 3.5, 4.8) });
+      const a = seg(t, 14, 15), b = seg(t, 16, 17);
+      card(110, 470, 500, 150, a);
+      txt('Chase–Hunter–Tao', 140, 516, { s: 24, w: 500, a });
+      txt('Cramér\'s model', 140, 556, { s: 22, c: C.ink2, a });
+      txt('independent gaps', 140, 590, { s: 18, it: true, c: C.soft, a });
+      txt('✓', 570, 560, { s: 40, c: C.gold, al: 'right', a });
+      card(670, 470, 500, 150, b);
+      txt('Perez Ibarra – Flores Rodríguez', 700, 516, { s: 24, w: 500, a: b });
+      txt('Granville\'s model', 700, 556, { s: 22, c: C.ink2, a: b });
+      txt('dependent gaps, local obstructions', 700, 590, { s: 18, it: true, c: C.soft, a: b });
+      txt('✓', 1130, 560, { s: 40, c: C.gold, al: 'right', a: b });
+    },
+  });
+
+  // 8. Ingredient 1: weighted tower lemma
+  const WT_N = 36;
+  const WT_GOOD = (() => { const r = rng(5); return Array.from({ length: WT_N }, () => r() < 0.42); })();
+  scenes.push({
+    title: 'New ingredient 1: weighted towers',
+    caption: 'The first new ingredient is a weighted form of the tower lemma. In the Chase, Hunter and Tao version every index contributes a factor; with dependent, sieved gaps that is too much to ask. The weighted lemma only needs the escape estimate on a set of good indices, and only on a positive proportion of them: if at least 2K indices are good, a tower is attained with probability at most 2 rho to the K.',
+    dur: 28,
+    draw(t) {
+      heading('Ingredient 1: a weighted tower lemma', t, 'Lemma 3.1');
+      const x0 = 150, dx = 980 / (WT_N - 1);
+      const rows = [
+        { y: 260, label: 'Chase–Hunter–Tao: every index i contributes a factor √ρᵢ', all: true, s: 2 },
+        { y: 450, label: 'Weighted: only the good indices 𝒥 need to escape', all: false, s: 10 },
+      ];
+      for (const r of rows) {
+        const a = seg(t, r.s, r.s + 1);
+        txt(r.label, 110, r.y - 50, { s: 22, c: C.ink2, a });
+        for (let i = 0; i < WT_N; i++) {
+          const on = r.all || WT_GOOD[i];
+          const k = seg(t, r.s + 1 + i * 0.06, r.s + 1.5 + i * 0.06);
+          circle(x0 + i * dx, r.y, 9, { fill: on ? C.gold : 'transparent', stroke: on ? C.gold : C.dim, lw: 1.5, a: a * (on ? k : 1) });
+        }
+      }
+      const fa = seg(t, 17, 18.5);
+      card(240, 545, 800, 110, fa);
+      txt('P( tower T attained and |𝒥| ≥ 2K )  ≤  2ρᴷ', 640, 600, { s: 30, al: 'center', c: C.gold, a: fa });
+      txt('𝒥 only has to be a positive proportion of the indices', 640, 636, { s: 18, it: true, al: 'center', c: C.soft, a: seg(t, 19, 20) });
+    },
+  });
+
+  // 9. Ingredients 2 and 3
+  const SURV_RES = new Set([1, 7, 11, 13, 17, 19, 23, 29]); // units mod 30
+  scenes.push({
+    title: 'New ingredients 2 and 3',
+    caption: 'The second ingredient is an exact formula for the law of a gap, given all the later elements of the set. The gap can only land on sieve survivors, so its law has holes. The third ingredient explains why it still escapes. Escaping a 2-separated set needs two adjacent values of the normalized gap, each with probability comparable to the selection probability, and that is what a pair of survivors at distance 2 provides. An elementary second-moment count shows that a positive proportion of survivors have such a twin pair nearby on both sides. No lower-bound sieve is used.',
+    dur: 38,
+    draw(t) {
+      heading('Ingredients 2 and 3', t, 'the law of a gap given the future · twin pairs of survivors');
+      const x0 = 110, span = 64, dx = 1060 / span, base = 30 * 7;
+      const X = (k) => x0 + k * dx;
+      const isSurv = (m) => SURV_RES.has(m % 30);
+
+      // panel A: backward law
+      const pa = seg(t, 1, 2);
+      txt('2. law of the previous element, given everything to its right (Lemma 4.2)', 110, 186, { s: 20, c: C.ink2, a: pa });
+      const yA = 330;
+      line(x0, yA, x0 + 1060 * pa, yA, C.rule);
+      const g = base + 61; // a later element of the set (a survivor)
+      let k = 0;
+      for (let m = base + span; m >= base; m--) {
+        const xi = X(m - base);
+        if (m === g) { circle(xi, yA, 8, { fill: C.gold, a: pa }); txt('g', xi, yA + 30, { s: 20, it: true, al: 'center', c: C.gold, a: pa }); continue; }
+        if (m > g) { line(xi, yA - 3, xi, yA + 3, C.dim, 1, pa); continue; }
+        if (!isSurv(m)) { line(xi, yA - 3, xi, yA + 3, C.dim, 1, pa); continue; }
+        const q = 0.32, p = q * Math.pow(1 - q, k++);
+        const h = p * 330 * seg(t, 3 + k * 0.12, 3.8 + k * 0.12);
+        rect(xi - 4, yA - h, 8, h, { fill: C.gold, a: 0.8 * pa });
+      }
+      txt('zero off the survivors', 110, yA + 30, { s: 17, it: true, c: C.soft, a: seg(t, 7, 8) });
+
+      // panel B: twin pairs
+      const pb = seg(t, 13, 14);
+      txt('3. a positive proportion of survivors s have twin survivors t, t + 2 nearby on both sides (Prop. 8.1)', 110, 420, { s: 20, c: C.ink2, a: pb });
+      const yB = 530, s = base + 31; // 211 + 30 = 241 ≡ 1 mod 30, a survivor
+      line(x0, yB, x0 + 1060 * pb, yB, C.rule);
+      for (let m = base; m <= base + span; m++) {
+        const xi = X(m - base);
+        if (!isSurv(m)) { line(xi, yB - 3, xi, yB + 3, C.dim, 1, pb); continue; }
+        circle(xi, yB, m === s ? 8 : 4.5, { fill: m === s ? C.ink : C.soft, a: pb });
+      }
+      txt('s', X(s - base), yB + 32, { s: 20, it: true, al: 'center', a: pb });
+      const twins = [[s - 13, s - 11], [s + 10, s + 12]]; // 17,19 mod 30 and 11,13 mod 30
+      twins.forEach(([u, v], i) => {
+        const a = seg(t, 17 + i * 1.5, 18 + i * 1.5);
+        const xu = X(u - base), xv = X(v - base);
+        circle(xu, yB, 7, { fill: C.cyan, a }); circle(xv, yB, 7, { fill: C.cyan, a });
+        ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = C.cyan; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(xu, yB - 14); ctx.lineTo(xu, yB - 26); ctx.lineTo(xv, yB - 26); ctx.lineTo(xv, yB - 14); ctx.stroke(); ctx.restore();
+        txt(i ? 't, t + 2' : 't′, t′ + 2', (xu + xv) / 2, yB - 36, { s: 18, it: true, al: 'center', c: C.cyan, a });
+      });
+      const ha = seg(t, 20, 21);
+      line(X(s - base - 22), yB + 46, X(s - base + 22), yB + 46, C.gold, 1, ha, [4, 4]);
+      txt('window of width H on each side', X(s - base), yB + 72, { s: 17, it: true, al: 'center', c: C.goldSoft, a: ha });
+      txt('→ two adjacent gap values, each with probability ≳ q: escape. No lower-bound sieve.', 640, 680, { s: 21, al: 'center', c: C.gold, a: seg(t, 25, 26) });
+    },
+  });
+
+  // 10. Proof skeleton
+  const FLOW = [
+    'a late entry ≥ 2 on the left edge, with all gaps ≤ Dₙ',
+    'some tower T from a finite family 𝒯(n, D) is attained',
+    'good indices: |𝒥ₙ| ≥ κn / (32Λ), except with probability ≤ 94 e^(−κn/(130Λ))',
+    'P(Badₙ) ≤ 94 e^(−κn/(130Λ)) + 2 |𝒯| ρₙᴷ, summable in n',
+    'Borel–Cantelli: almost surely only finitely many bad n',
+  ];
+  scenes.push({
+    title: 'How the proof fits together',
+    caption: 'Put together: if the left edge has an entry of 2 or more late on, some tower from a finite family is attained. The twin pairs make a positive proportion of indices good, except with exponentially small probability. The weighted tower lemma then bounds the bad event, the bounds are summable over n, and the Borel–Cantelli lemma finishes the proof.',
+    dur: 26,
+    draw(t) {
+      heading('The proof in five lines', t, 'Section 7');
+      FLOW.forEach((s, i) => {
+        const a = seg(t, 1.5 + i * 3.2, 2.5 + i * 3.2);
+        const y = 170 + i * 98;
+        card(170, y, 940, 64, a);
+        txt(String(i + 1), 200, y + 41, { f: MONO, s: 20, c: C.gold, a });
+        txt(s, 240, y + 41, { s: 22, c: i === 4 ? C.gold : C.ink, a });
+        if (i < FLOW.length - 1) line(640, y + 66, 640, y + 96, C.gold, 1.5, seg(t, 2.5 + i * 3.2, 3.2 + i * 3.2));
+      });
+    },
+  });
+
+  // 11. Folding
+  const FOLD_STEPS = FOLD_W.map((w, r) => [w, r]).filter(([w]) => w !== 0);
+  function foldValue(v, steps, k) { // apply the first `steps` nonzero folds, the last one partially by k
+    let y = v;
+    for (let i = 0; i < steps; i++) y = Math.abs(y - FOLD_STEPS[i][0]);
+    if (k > 0 && steps < FOLD_STEPS.length) y = lerp(y, Math.abs(y - FOLD_STEPS[steps][0]), k);
+    return y;
+  }
+  scenes.push({
+    title: 'The geometric picture: folding',
+    caption: 'There is also a picture. Appending one more gap v adds a new antidiagonal on the right, computed by folding: x goes to the absolute value of x minus w_r, for each entry w_r of the old antidiagonal. Follow the half-line of all possible values of v through these folds. This is real data: the first 24 normalized prime gaps. The result is a zigzag that stays in zero and one exactly on the interval from 0 to sigma plus 1, where sigma is the sum of the antidiagonal. Muney showed this happens exactly when the antidiagonal is complete. The actual next prime gap lands inside.',
+    dur: 40,
+    draw(t) {
+      heading('Folding a half-line', t, `the first ${FOLD_N} normalized prime gaps, 5 to ${PR[FOLD_N + 2]}`);
+      // the antidiagonal as chips
+      const nFold = FOLD_STEPS.length;
+      const foldT0 = 6, foldDt = 1.6;
+      const stepF = clamp((t - foldT0) / foldDt, 0, nFold);
+      const steps = Math.floor(stepF), part = ease(stepF - steps);
+      const chipW = 38, cx0 = 680 - (FOLD_W.length - 1) * chipW / 2;
+      txt('antidiagonal w', 70, 186, { s: 18, it: true, c: C.soft, a: seg(t, 1, 2) });
+      FOLD_W.forEach((w, r) => {
+        const x = cx0 + r * chipW;
+        const done = FOLD_STEPS.findIndex(([, rr]) => rr === r);
+        const active = done === steps && t > foldT0 && steps < nFold;
+        const used = done >= 0 && done < steps;
+        rect(x - 15, 168, 30, 30, { stroke: active ? C.gold : C.rule, fill: used ? 'rgba(227,191,110,0.18)' : null, a: seg(t, 1 + r * 0.04, 1.6 + r * 0.04) });
+        txt(String(w), x, 184, { f: MONO, s: 16, al: 'center', bl: 'middle', c: w ? C.ink : C.soft, a: seg(t, 1 + r * 0.04, 1.6 + r * 0.04) });
+      });
+      txt(`σ = ${FOLD_SIGMA}`, 1220, 186, { f: MONO, s: 18, al: 'right', c: C.gold, a: seg(t, 2.5, 3.5) });
+
+      // axes
+      const gx = 150, gy = 650, gw = 1020, gh = 380, vMax = 20, yMax = 14;
+      const PX = (v) => gx + (v / vMax) * gw, PY = (y) => gy - (y / yMax) * gh;
+      const aa = seg(t, 2, 3);
+      line(gx, gy, gx + gw, gy, C.soft, 1, aa);
+      line(gx, gy, gx, gy - gh, C.soft, 1, aa);
+      for (let v = 0; v <= vMax; v += 2) txt(String(v), PX(v), gy + 24, { f: MONO, s: 13, c: C.soft, al: 'center', a: aa });
+      txt('v, the next gap', gx + gw, gy + 46, { s: 17, it: true, c: C.soft, al: 'right', a: aa });
+      txt('new entry on the left edge', gx - 10, gy - gh - 14, { s: 17, it: true, c: C.soft, a: aa });
+      rect(gx, PY(1), gw, PY(0) - PY(1), { fill: 'rgba(227,191,110,0.12)', a: aa });
+      txt('{0, 1}', gx + gw + 8, PY(0.5) + 6, { f: MONO, s: 14, c: C.gold, a: aa });
+
+      // admissible interval
+      const ia = seg(t, foldT0 + nFold * foldDt + 1.5, foldT0 + nFold * foldDt + 2.8);
+      rect(PX(0), gy - gh, PX(FOLD_SIGMA + 1) - PX(0), gh, { fill: 'rgba(95,200,255,0.07)', a: ia });
+      line(PX(FOLD_SIGMA + 1), gy, PX(FOLD_SIGMA + 1), gy - gh, C.cyan, 1, ia, [5, 5]);
+      txt(`admissible next gaps: [0, σ + 1] = [0, ${FOLD_SIGMA + 1}]`, PX(FOLD_SIGMA + 1) + 12, gy - gh + 24, { s: 19, c: C.cyan, a: ia });
+
+      // the folded half-line
+      ctx.save();
+      ctx.globalAlpha = seg(t, 3, 4);
+      ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let v = 0; v <= vMax; v += 0.05) {
+        const y = Math.min(foldValue(v, steps, part), yMax + 1);
+        if (v === 0) ctx.moveTo(PX(v), PY(y)); else ctx.lineTo(PX(v), PY(y));
+      }
+      ctx.stroke();
+      ctx.restore();
+      if (stepF >= nFold) {
+        for (let v = 0; v <= vMax; v++) {
+          const y = foldValue(v, nFold, 0);
+          if (y <= yMax) circle(PX(v), PY(y), 3.5, { fill: y <= 1 ? C.gold : C.soft, a: seg(t, foldT0 + nFold * foldDt, foldT0 + nFold * foldDt + 1) });
+        }
+      }
+      const na = seg(t, foldT0 + nFold * foldDt + 4, foldT0 + nFold * foldDt + 5);
+      circle(PX(FOLD_NEXT), PY(foldValue(FOLD_NEXT, nFold, 0)), 9, { stroke: C.ink, lw: 2, a: na });
+      txt(`actual next gap: ${FOLD_NEXT} ✓`, PX(FOLD_NEXT) + 14, PY(1) - 18, { s: 18, c: C.ink, a: na });
+      txt(t < foldT0 + nFold * foldDt ? `fold ${Math.min(steps + 1, nFold)} of ${nFold}:  x ↦ |x − w|` : '', 1220, 230, { f: MONO, s: 15, al: 'right', c: C.soft, a: seg(t, foldT0, foldT0 + 0.5) });
+    },
+  });
+
+  // 12. The stronger statement + numerics
+  scenes.push({
+    title: 'A stronger statement',
+    caption: 'In these terms the paper proves more. Almost surely, from some point on, the antidiagonal is complete, so the next gaps that keep the left edge in zero and one form a full interval, and its length sigma_n is at least a constant times n over log n. For the real primes up to 10 to the 9, the program in the paper finds every antidiagonal complete, with sigma_n over n between 0.48 and 0.51 at the sampled n. The curve here is computed in your browser for the first six thousand gaps.',
+    dur: 34,
+    draw(t) {
+      heading('A stronger statement', t, 'Theorem 1.4');
+      para('Almost surely, for all large n, the admissible next gaps are exactly [0, σₙ + 1], with σₙ ≥ c·n / log n in Granville\'s model.', 70, 186, 1140, { s: 24, c: C.ink, a: seg(t, 1, 2.2), lh: 32 });
+      // chart: sigma_n / n for the primes
+      const gx = 120, gy = 620, gw = 640, gh = 320, y0 = 0.3, y1 = 1.0;
+      const PX = (n) => gx + (n / SIG_N) * gw, PY = (r) => gy - ((r - y0) / (y1 - y0)) * gh;
+      const ca = seg(t, 5, 6);
+      line(gx, gy, gx + gw, gy, C.soft, 1, ca); line(gx, gy, gx, gy - gh, C.soft, 1, ca);
+      for (const r of [0.3, 0.5, 0.7, 0.9]) txt(r.toFixed(1), gx - 10, PY(r) + 5, { f: MONO, s: 13, c: C.soft, al: 'right', a: ca });
+      for (const n of [0, 2000, 4000, 6000]) txt(String(n), PX(n), gy + 22, { f: MONO, s: 13, c: C.soft, al: 'center', a: ca });
+      line(gx, PY(0.5), gx + gw, PY(0.5), C.cyan, 1, ca, [5, 5]);
+      txt('σₙ / n for the primes', gx + 10, gy - gh - 12, { s: 18, it: true, c: C.soft, a: ca });
+      txt('n', gx + gw, gy + 44, { s: 17, it: true, c: C.soft, al: 'right', a: ca });
+      const upto = Math.floor(SIG_N * seg(t, 6, 14));
+      ctx.save();
+      ctx.globalAlpha = ca; ctx.strokeStyle = C.gold; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let n = 20; n <= upto; n += 5) {
+        const y = PY(clamp(SIG.ratio[n], y0, y1));
+        if (n === 20) ctx.moveTo(PX(n), y); else ctx.lineTo(PX(n), y);
+      }
+      ctx.stroke(); ctx.restore();
+      txt(SIG.allComplete ? `complete for every n ≤ ${SIG_N} ✓` : 'incomplete somewhere', gx + gw, gy - gh - 12, { s: 17, c: C.gold, al: 'right', a: seg(t, 14, 15) });
+      // numbers from the paper
+      const na = seg(t, 16, 17);
+      card(820, 290, 390, 340, na);
+      txt('Remark 10.4', 846, 328, { s: 20, w: 500, c: C.gold, a: na });
+      para('Primes up to 10⁹: the antidiagonal is complete for every n ≤ 50,847,532; σₙ/n between 0.48 and 0.51 at the sampled n.', 846, 366, 340, { s: 18, c: C.ink2, a: na, lh: 25 });
+      para('Granville\'s model, eight samples of 2·10⁶ gaps: σₙ/n between 0.499 and 0.504 at n = 60000.', 846, 500, 340, { s: 18, c: C.ink2, a: seg(t, 19, 20), lh: 25 });
+    },
+  });
+
+  // 13. Continuing Tao's work
+  const TL = [
+    ['1878 · 1958', 'Proth, Gilbreath', 'the conjecture'],
+    ['1936', 'Cramér', 'random model'],
+    ['1995', 'Granville', 'sieved refinement'],
+    ['Jul 2026', 'Chase–Hunter–Tao', 'Cramér model, a.s. · towers'],
+    ['Dec 2026', 'this paper', 'Granville model, a.s. · interval'],
+  ];
+  scenes.push({
+    title: 'How it continues Tao\'s work',
+    caption: 'So this is the next step on Chase, Hunter and Tao\'s road. They settled the independent model and said explicitly that Granville\'s correlated model was not studied. This paper keeps their towers and their separation lemma, and adds what dependence and sieving demand: weighted towers, the backward law of a gap, and twin pairs. Still open: Banks\'s full set from the start, without cutting off an initial segment, and of course the primes themselves.',
+    dur: 32,
+    draw(t) {
+      heading('How it continues Tao\'s work', t);
+      const x0 = 130, x1 = 1150, y = 300;
+      const la = seg(t, 1, 3);
+      line(x0, y, lerp(x0, x1, la), y, C.gold, 1.5);
+      TL.forEach(([date, who, what], i) => {
+        const x = lerp(x0, x1, i / (TL.length - 1));
+        const a = seg(t, 1.5 + i * 1.2, 2.3 + i * 1.2);
+        const hi = i >= 3;
+        circle(x, y, hi ? 10 : 6, { fill: hi ? C.gold : C.ground, stroke: C.gold, lw: 2, a });
+        txt(date, x, y - 34, { f: MONO, s: 15, al: 'center', c: C.gold, a });
+        txt(who, x, y + 44, { s: 21, w: 500, al: 'center', a });
+        txt(what, x, y + 72, { s: 16, it: true, al: 'center', c: C.soft, a });
+      });
+      const ka = seg(t, 9, 10);
+      card(130, 420, 490, 220, ka);
+      txt('kept from Chase–Hunter–Tao', 156, 458, { s: 20, w: 500, c: C.gold, a: ka });
+      ['the tower family 𝒯(n, D) (Prop. 2.6)', 'the separation lemma (Lemma 2.5)', 'the overall strategy: towers are rare'].forEach((s, i) => txt('· ' + s, 156, 500 + i * 36, { s: 19, c: C.ink2, a: ka }));
+      const na = seg(t, 13, 14);
+      card(660, 420, 490, 220, na);
+      txt('new here', 686, 458, { s: 20, w: 500, c: C.gold, a: na });
+      ['weighted tower lemma', 'exact backward law of a gap', 'twin pairs by a second-moment count', 'admissible next gaps form an interval'].forEach((s, i) => txt('· ' + s, 686, 500 + i * 34, { s: 19, c: C.ink2, a: na }));
+      txt('Open: Banks\'s full set from n ≥ 3 (Remark 1.3), and the primes themselves.', 640, 688, { s: 20, it: true, al: 'center', c: C.soft, a: seg(t, 20, 21) });
+    },
+  });
+
+  // 14. Status
+  scenes.push({
+    title: 'Status and sources',
+    caption: 'A word on status. The paper has not been peer reviewed, and the argument was developed with the help of an AI assistant. The two results it borrows from Chase, Hunter and Tao are formalized in Lean; the new arguments are not. The programs for the numerical checks are in the arXiv ancillary files.',
+    dur: 22,
+    draw(t) {
+      heading('Status', t);
+      const items = [
+        'Not peer reviewed (Section 1.6).',
+        'The argument was developed with the help of an AI assistant.',
+        'Lemma 2.5 and Proposition 2.6 are theorems of Chase–Hunter–Tao, formalized in Lean 4 (Arzeno). The new arguments are not formalized.',
+        'Programs for the numerical checks are in the arXiv ancillary files.',
+      ];
+      let y = 190;
+      items.forEach((s, i) => {
+        const a = seg(t, 1 + i * 2.5, 2 + i * 2.5);
+        txt('—', 90, y, { s: 24, c: C.gold, a });
+        y = para(s, 130, y, 1060, { s: 24, c: C.ink2, a, lh: 34 }) + 18;
+      });
+      const a = seg(t, 12, 13);
+      txt('arXiv:2612.17568', 640, 600, { f: MONO, s: 26, al: 'center', c: C.gold, a });
+      txt('Miguel Esteban Perez Ibarra · Jaziel Flores Rodríguez', 640, 645, { s: 22, al: 'center', c: C.ink2, a });
+    },
+  });
+
+  // ---------- timeline ----------
+  let total = 0;
+  const starts = scenes.map((s) => { const t0 = total; total += s.dur; return t0; });
+  const sceneAt = (t) => { let i = 0; while (i < scenes.length - 1 && t >= starts[i + 1]) i++; return i; };
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  const player = document.getElementById('player');
+  const captionEl = document.getElementById('caption');
+  const playBtn = document.getElementById('play');
+  const bigPlay = document.getElementById('bigplay');
+  const seekEl = document.getElementById('seek');
+  const timeEl = document.getElementById('time');
+  const narrBtn = document.getElementById('narrate');
+  const chapEl = document.getElementById('chapters');
+
+  document.getElementById('ticks').innerHTML = starts.slice(1)
+    .map((s) => `<span style="left:${(100 * s / total).toFixed(2)}%"></span>`).join('');
+  chapEl.innerHTML = scenes.map((s, i) =>
+    `<li><button type="button" data-i="${i}"><span class="t">${fmt(starts[i])}</span><span>${s.title}</span></button></li>`).join('');
+  document.getElementById('transcript').innerHTML = scenes.map((s, i) =>
+    `<li><b>${fmt(starts[i])} · ${s.title}</b>${s.caption}</li>`).join('');
+  const chapBtns = [...chapEl.querySelectorAll('button')];
+
+  let now = 0, playing = false, last = 0, shown = -1, started = false;
+  const canSpeak = 'speechSynthesis' in window;
+  let narrate = false;
+  if (!canSpeak) narrBtn.hidden = true;
+
+  function speak(i) {
+    if (!canSpeak) return;
+    speechSynthesis.cancel();
+    if (!narrate || !playing) return;
+    const u = new SpeechSynthesisUtterance(scenes[i].caption.replace(/_/g, ' '));
+    u.lang = 'en-GB'; u.rate = 1.02;
+    speechSynthesis.speak(u);
+  }
+
+  function render() {
+    const i = sceneAt(now);
+    const s = scenes[i], t = now - starts[i];
+    ctx.save();
+    ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W * 0.5, 0, 50, W * 0.5, 0, W * 0.8);
+    g.addColorStop(0, 'rgba(184,119,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    s.draw(t);
+    // fade through the ground colour at scene boundaries
+    const fade = Math.max(1 - clamp(t / 0.4), i < scenes.length - 1 ? clamp((t - s.dur + 0.4) / 0.4) : 0);
+    if (fade > 0) { ctx.globalAlpha = fade; ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+    if (i !== shown) {
+      shown = i;
+      captionEl.textContent = s.caption.replace(/_/g, ' ');
+      chapBtns.forEach((b, k) => b.classList.toggle('on', k === i));
+      speak(i);
+    }
+    seekEl.value = String(Math.round(1000 * now / total));
+    timeEl.textContent = `${fmt(now)} / ${fmt(total)}`;
+  }
+
+  function frame(ts) {
+    if (!playing) return;
+    now += Math.min(0.1, (ts - last) / 1000);
+    last = ts;
+    if (now >= total) { now = total - 0.001; setPlaying(false); }
+    render();
+    if (playing) requestAnimationFrame(frame);
+  }
+
+  function setPlaying(p) {
+    playing = p;
+    player.classList.toggle('playing', p);
+    playBtn.textContent = p ? 'Pause' : 'Play';
+    playBtn.setAttribute('aria-label', p ? 'Pause' : 'Play');
+    if (p) {
+      if (!started || now >= total - 0.01) now = 0;
+      started = true;
+      shown = -1; // re-announce the scene (and restart narration)
+      last = performance.now();
+      requestAnimationFrame(frame);
+    } else if (canSpeak) speechSynthesis.cancel();
+  }
+
+  function seek(t) {
+    started = true;
+    now = clamp(t, 0, total - 0.001);
+    shown = -1;
+    render();
+  }
+
+  playBtn.addEventListener('click', () => setPlaying(!playing));
+  bigPlay.addEventListener('click', () => setPlaying(true));
+  canvas.addEventListener('click', () => setPlaying(!playing));
+  seekEl.addEventListener('input', () => seek(total * Number(seekEl.value) / 1000));
+  chapEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) { seek(starts[Number(b.dataset.i)] + 0.01); if (!playing) setPlaying(true); }
+  });
+  narrBtn.addEventListener('click', () => {
+    narrate = !narrate;
+    narrBtn.setAttribute('aria-pressed', String(narrate));
+    if (narrate) speak(sceneAt(now)); else if (canSpeak) speechSynthesis.cancel();
+  });
+  document.getElementById('full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else player.requestFullscreen?.();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, button') && e.key === ' ') return;
+    if (e.key === ' ' || e.key === 'k') { e.preventDefault(); setPlaying(!playing); }
+    else if (e.key === 'ArrowRight') seek(now + 5);
+    else if (e.key === 'ArrowLeft') seek(now - 5);
+  });
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    render();
+  }
+  window.addEventListener('resize', resize);
+  document.addEventListener('fullscreenchange', resize);
+
+  // Poster frame: the title card, drawn again once the fonts are in so the
+  // canvas text uses them. Play starts from 0:00.
+  now = 3.5;
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (!started) { shown = -1; resize(); } });
+  resize();
+})();
+</script>
+</body>
+</html>

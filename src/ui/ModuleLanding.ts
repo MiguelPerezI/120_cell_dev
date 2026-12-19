@@ -149,6 +149,9 @@ function paperHtml(p: Paper): string {
     ? `<span class="lp-paper-subtitle">${typeset(p.subtitle)}</span>`
     : '';
   const authors = p.coauthors.length ? `With ${escapeHtml(joinNames(p.coauthors))}` : 'Sole author';
+  const explainer = p.explainer
+    ? `<li><a href="${escapeHtml(p.explainer)}">Watch the explainer</a></li>`
+    : '';
   return `
     <article class="lp-paper">
       <div class="lp-paper-main">
@@ -162,7 +165,7 @@ function paperHtml(p: Paper): string {
         <li class="lp-paper-id">arXiv:${p.arxiv}</li>
         <li>${escapeHtml(CATEGORY_NAMES[p.category] ?? p.category)}</li>
         <li>${authors}</li>
-        <li><a href="https://arxiv.org/pdf/${p.arxiv}" rel="noopener">Read the PDF</a></li>
+        <li><a href="https://arxiv.org/pdf/${p.arxiv}" rel="noopener">Read the PDF</a></li>${explainer}
       </ul>
     </article>
   `;
@@ -224,8 +227,8 @@ export function mountModuleLanding(host: HTMLElement): ModuleLandingHandle {
       )}</p>
 
       <div class="lp-group-head">
-        <h3 class="lp-subheading">Two other lines of work</h3>
-        <p class="lp-lead">One in combinatorial topology, one in fluid dynamics. The topology paper shares its method with the geometry above: search by computer, then certify the answer exactly.</p>
+        <h3 class="lp-subheading">Three other lines of work</h3>
+        <p class="lp-lead">One in probabilistic number theory, one in combinatorial topology, one in fluid dynamics. The Gilbreath paper continues work of Chase, Hunter and Tao and comes with an animated explainer. The topology paper shares its method with the geometry above: search by computer, then certify the answer exactly.</p>
       </div>
       <div class="lp-others">${OTHER_WORK.map(paperHtml).join('')}</div>
     </section>

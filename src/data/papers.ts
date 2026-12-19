@@ -19,12 +19,15 @@ export interface Paper {
   summary: string;
   /** What this paper hands to the next one in the thread. */
   carries?: string;
+  /** Path of an animated explainer under public/, relative to the site root. */
+  explainer?: string;
 }
 
 export const CATEGORY_NAMES: Record<string, string> = {
   'math.MG': 'Metric geometry',
   'math.AT': 'Algebraic topology',
   'math.AP': 'Analysis of PDEs',
+  'math.PR': 'Probability',
 };
 
 export const THREAD: Paper[] = [
@@ -78,6 +81,17 @@ export const THREAD: Paper[] = [
 ];
 
 export const OTHER_WORK: Paper[] = [
+  {
+    arxiv: '2612.17568',
+    title: 'Gilbreath’s conjecture for a sieved random set',
+    subtitle: 'Granville’s model',
+    date: '2026-12-10',
+    category: 'math.PR',
+    coauthors: ['Jaziel Flores Rodríguez'],
+    summary:
+      'Take repeated absolute differences of the primes and every row after the first seems to begin with 1. Chase, Hunter and Tao proved the analogue almost surely for Cramér’s random model, where the gaps are independent, and left aside Granville’s refinement, which sieves out small prime factors first. This paper proves it for Granville’s model, where the gaps are dependent and some patterns are forbidden. It keeps their towers and adds a weighted tower lemma, the exact law of a gap given the later elements, and a count of twin pairs among sieve survivors. It also shows that the admissible next gaps eventually form a full interval $[0, \\sigma_n + 1]$ with $\\sigma_n \\ge c\\,n/\\log n$.',
+    explainer: 'explainers/gilbreath-granville/index.html',
+  },
   {
     arxiv: '2611.33804',
     title: 'Explicit covers and rigid obstructions for simplicial complexity',
